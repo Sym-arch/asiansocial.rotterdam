@@ -96,25 +96,18 @@
 
 <main>
 <!-- ============ HERO ============ -->
-<!-- 写真は実際の回の集合写真です（2026-09 Room Mate Bruno の回）。
-     差し替えるときは assets/photos/ に同じ名前で置き換えます -->
 <section class="sec sec--flush ph" id="about">
-  <div class="wrap ph__grid">
+  <div class="wrap">
     <div class="ph__text">
       <p class="label label--brand" data-i18n="ab.label">About us</p>
       <h1 data-i18n="ab.hero.h1">A Place to Meet, Connect, and Belong.</h1>
       <p class="ph__lead" data-i18n="ab.hero.p1">Asian Socials is a welcoming community bringing people together through Asian food, culture, and shared experiences.</p>
       <p class="ph__lead" data-i18n="ab.hero.p2">Whether you’re new in town or simply looking to meet new people, there’s always a place for you here.</p>
-      <div class="ph__cta">
-        <a class="btn btn--brand" href="events.html" data-i18n="ab.hero.cta">Explore Our Events</a>
-      </div>
     </div>
-    <figure class="ph__img">
-      <img src="assets/photos/about-hero-1600.jpg"
-           srcset="assets/photos/about-hero-800.jpg 800w, assets/photos/about-hero-1600.jpg 1600w"
-           sizes="(max-width:900px) 100vw, 50vw" width="1600" height="1200"
-           alt="The whole group posing together on the rooftop at an Asian Socials night at Room Mate Bruno">
-    </figure>
+  </div>
+  <!-- 参加者の写真を横へ流します（community.js / about.js の renderAboutReel） -->
+  <div class="reel" id="aboutReel" hidden>
+    <div class="reel__track" id="aboutTrack"></div>
   </div>
 </section>
 
@@ -221,6 +214,7 @@
 
 <script src="i18n.js"></script>
 <script src="core.js"></script>
+<script src="community.js"></script>
 <script src="about.js"></script>
 </body>
 </html>
