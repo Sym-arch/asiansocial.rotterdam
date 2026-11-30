@@ -2266,7 +2266,9 @@ function keepLangOnLinks(root) {
     if (!href || /^(#|mailto:|tel:|https?:|\/\/)/i.test(href)) return;
     const u = new URL(href, location.href);
     u.searchParams.set('lang', code);
-    a.setAttribute('href', u.pathname.split('/').pop() + u.search + u.hash);
+    /* フォルダの深さに関わらず動くように、パスは丸ごと使います。
+       最後の1段だけ取り出すと /e/<id> のようなリンクで /e/ が消えて 404 になります */
+    a.setAttribute('href', u.pathname + u.search + u.hash);
   });
 }
 

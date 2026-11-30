@@ -262,7 +262,7 @@ function renderEvent(ev) {
 
           <div class="ev-facts">
             <div><span class="lbl">${esc(t('meta.date'))}</span><div><b>${esc(fmtLong(ev))}</b><span>${esc(fmtTime(ev))} · ${esc(CONFIG.timezone)}</span></div></div>
-            <div><span class="lbl">${esc(t('meta.venue'))}</span><div><b>${esc(ev.venue)}</b><span>${esc(ev.address || 'Rotterdam')}</span></div></div>
+            <div><span class="lbl">${esc(t('meta.venue'))}</span><div><b>${esc(ev.venue)}</b>${ev.address ? `<span>${esc(ev.address)}</span>` : ''}</div></div>
             <div><span class="lbl">${esc(t('meta.tickets'))}</span><div>${priceBlockHTML(ev)}${done ? `<span>${esc(t('ev.finished'))}</span>` : closed ? `<span>${esc(t('ev.closed'))}</span>` : ''}</div></div>
           </div>
 

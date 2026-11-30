@@ -91,7 +91,7 @@ function decorate(shell, ev, origin) {
   const title = base.length + 24 <= 110 ? `${base} | Asian Socials` : cut(base, 110);
   const desc  = cut([
     [when, time].filter(Boolean).join(' '),
-    [ev.venue, 'Rotterdam'].filter(Boolean).join(', '),
+    [ev.venue, localityOf(ev)].filter(Boolean).join(', '),
     priceLabel(ev)
   ].filter(Boolean).join(' · ') + '. ' + firstLine(ev.description), 180);
 
@@ -118,6 +118,15 @@ function decorate(shell, ev, origin) {
              `<meta property="og:image" content="${esc(image)}">`);
 }
 
+/* 会場名・住所から都市を拾います。回はロッテルダムとアムステルダムの両方にあるので、
+   決め打ちで「ロッテルダム」と書くと間違った回が出ます。分からないときは書きません。 */
+function localityOf(ev) {
+  const hay = [ev.venue, ev.address].filter(Boolean).join(' ');
+  if (/amsterdam/i.test(hay)) return 'Amsterdam';
+  if (/rotterdam/i.test(hay)) return 'Rotterdam';
+  return undefined;
+}
+
 /* 検索結果に日付・会場・料金を出すための印です（Google のイベント表示） */
 function jsonLd(ev, url, image) {
   const data = {
@@ -135,11 +144,11 @@ function jsonLd(ev, url, image) {
     url,
     location: {
       '@type': 'Place',
-      name: ev.venue || 'Rotterdam',
+      name: ev.venue || 'Asian Socials',
       address: {
         '@type': 'PostalAddress',
         streetAddress: ev.address || undefined,
-        addressLocality: 'Rotterdam',
+        addressLocality: localityOf(ev),
         addressCountry: 'NL'
       }
     },
