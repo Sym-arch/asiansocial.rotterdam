@@ -650,7 +650,6 @@ function renderAdmin() {
     <div class="admin-row">
       <div class="admin-row__main">
         <strong>${esc(ev.title)}
-          ${ev.brand === 'en' ? '<span class="pill">En.</span>' : ''}
           ${isPast(ev) ? '<span class="pill">past</span>' : ''}
           ${!isPast(ev) && ev.registrationClosed ? '<span class="pill">registration closed</span>' : ''}</strong>
         <span>${esc(fmtDate(ev))} · ${esc(fmtTime(ev))} · ${esc(ev.venue)}</span>
@@ -706,7 +705,6 @@ function eventFormFill(ev) {
   $('#aeEnd').value = ev ? (ev.end || '') : '22:00';
   $('#aeVenue').value = ev ? ev.venue : '';
   $('#aeAddr').value = ev ? (ev.address || '') : '';
-  $('#aeEnOn').checked      = !!(ev && ev.brand === 'en');
   $('#aePrice').value       = ev ? centsToInput(ev.priceCents) : '0';
   $('#aeMemberOn').checked  = !!(ev && ev.memberDiscount);
   $('#aeMemberPrice').value = ev ? centsToInput(ev.priceMemberCents) : '';
@@ -911,8 +909,7 @@ ${booked.length} booking(s) for ${heads} people will be removed from the door li
       end: $('#aeEnd').value,
       venue: $('#aeVenue').value.trim(),
       address: $('#aeAddr').value.trim(),
-      /* En. の回かどうか。ホームの En. セクションはここを見ています */
-      brand:            $('#aeEnOn').checked ? 'en' : 'asian-social',
+      brand:            'asian-social',
       priceCents:       inputToCents($('#aePrice').value),
       currency:         'EUR',
       memberDiscount:   $('#aeMemberOn').checked,

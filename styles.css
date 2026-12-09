@@ -1024,92 +1024,6 @@ ul,ol{margin:0;padding:0;list-style:none}
 .acct-ticket[disabled]{opacity:.5;cursor:default}
 button.acct-ticket[disabled]{opacity:.5;cursor:default}
 
-/* =========================================================
-   En. — ホームの中の日本コミュニティのセクション
-
-   本体は紙の白、En. は濃い臙脂。ロゴの地の色に合わせています。
-   骨格・余白・文字の調子はそのままなので、別サイトには見えません。
-   ========================================================= */
-.en-teaser{
-  --en-ink:#f8f1e7;
-  --en-muted:rgba(248,241,231,.68);
-  --en-rule:rgba(248,241,231,.2);
-  /* ロゴの地と同じ色です。写真を敷かないぶん、ロゴがそのまま面になります */
-  background:#4a0d10;color:var(--en-ink);
-  padding:clamp(64px,8vw,116px) 0;
-}
-.en-teaser h2{color:var(--en-ink)}
-
-.en-teaser__inner{
-  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);
-  gap:clamp(30px,5vw,70px);align-items:center;
-}
-
-.en-kicker{
-  font-size:.68rem;font-weight:700;letter-spacing:.28em;text-transform:uppercase;
-  color:var(--en-muted);
-}
-.en-kicker i{font-style:normal;color:#ff8f9c;padding:0 4px}
-
-.en-display{
-  font-family:var(--display);font-weight:500;letter-spacing:-.035em;line-height:1.02;
-  font-size:clamp(2.2rem,6vw,3.8rem);text-wrap:balance;margin-top:18px;
-}
-.en-body{color:var(--en-muted);font-size:1.02rem;line-height:1.7;max-width:52ch;margin-top:18px}
-.en-body b{color:var(--en-ink);font-weight:700}
-
-.en-triad{
-  display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:26px;
-  font-size:.72rem;font-weight:700;letter-spacing:.26em;text-transform:uppercase;
-}
-.en-triad i{font-style:normal;color:#ff8f9c}
-
-/* ロゴ。画像が無いときは文字の代わりを出します */
-.en-teaser__mark{display:flex;justify-content:flex-end}
-.en-mark img{display:block;width:min(300px,100%);height:auto}
-.en-mark__text{display:none}
-.en-mark--fallback img{display:none}
-.en-mark--fallback .en-mark__text{
-  display:block;font-family:var(--display);font-weight:700;letter-spacing:-.06em;
-  font-size:clamp(3.4rem,11vw,5.6rem);line-height:.9;color:var(--en-ink);
-}
-.en-mark--fallback .en-mark__text em{
-  display:block;font-style:normal;font-family:var(--body);font-weight:700;
-  font-size:.16em;letter-spacing:.2em;text-transform:uppercase;margin-top:12px;
-  color:var(--en-muted);
-}
-
-/* En. の回 */
-.en-teaser__events{
-  margin-top:clamp(38px,5vw,64px);
-  display:grid;gap:0;border-top:1px solid var(--en-rule);
-}
-.en-event{
-  display:grid;grid-template-columns:88px 1fr auto;gap:22px;align-items:center;
-  padding:18px 0;border-bottom:1px solid var(--en-rule);
-  text-decoration:none;color:inherit;transition:padding-left .22s ease;
-}
-.en-event:hover{padding-left:10px}
-.en-event__img{width:88px;aspect-ratio:1;overflow:hidden;background:#380a0c}
-.en-event__img img{width:100%;height:100%;object-fit:cover;display:block}
-.en-event__date{
-  display:block;font-size:.68rem;font-weight:700;letter-spacing:.16em;
-  text-transform:uppercase;color:#ff8f9c;margin-bottom:6px;
-}
-.en-event__body b{font-family:var(--display);font-size:1.1rem;font-weight:500;display:block}
-.en-event__meta{display:block;font-size:.82rem;color:var(--en-muted);margin-top:4px}
-.en-event__price{font-size:.86rem;font-weight:700}
-
-@media (max-width:900px){
-  .en-teaser__inner{grid-template-columns:1fr}
-  .en-teaser__mark{justify-content:flex-start}
-}
-@media (max-width:600px){
-  .en-event{grid-template-columns:64px 1fr;gap:16px}
-  .en-event__img{width:64px}
-  .en-event__price{grid-column:2;font-size:.8rem}
-}
-
 /* チケットの「取り消す」。押し間違えたくない操作なので、
    目立つボタンにはせず、本文から離した控えめな文字にします。 */
 .tk__manage{margin-top:34px;font-size:.84rem;color:var(--muted)}
@@ -1635,10 +1549,6 @@ button.acct-ticket[disabled]{opacity:.5;cursor:default}
 .community__body{color:rgba(241,237,230,.78);font-size:1rem;line-height:1.75;max-width:62ch;margin-top:18px}
 .community__body + .community__body{margin-top:10px}
 .community__sub + .community__body{margin-top:22px}
-/* En. のロゴはスマホでは小さく。文字より目立って、画面を占めすぎていました */
-@media (max-width:760px){
-  .en-mark img{width:min(150px,45vw)}
-}
 
 /* =========================================================
    admin: Newsletter タブ（これからの回を選んで会員へ案内）
