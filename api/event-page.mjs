@@ -37,16 +37,16 @@ export default async function handler(req, res) {
 
   try {
     const id = String(new URL(req.url, SITE).searchParams.get('id') || '').trim();
-    if (!id) return html(res, shell, 200);
+    if (!id) return html(res, addBase(shell), 200);
 
     const rows = await sb('events?select=*&id=eq.' + encodeURIComponent(id));
     const ev = rows && rows[0];
-    if (!ev) return html(res, shell, 404);
+    if (!ev) return html(res, addBase(shell), 404);
 
     return html(res, decorate(shell, ev, origin), 200);
   } catch (err) {
     console.error('event page failed:', err.message);
-    return html(res, shell, 200);
+    return html(res, addBase(shell), 200);
   }
 }
 
@@ -110,12 +110,17 @@ function decorate(shell, ev, origin) {
   /* /e/<id> は1階層深いので、HTML 内の相対パス（core.js、styles.css、
      index.html など）がそのままだと /e/ の下を指して全部 404 になります。
      基準をサイトの root に戻します。これを外すと画面が真っ白になります。 */
-  return shell
-    .replace('<meta charset="utf-8">', '<meta charset="utf-8"><base href="/">')
+  return addBase(shell)
     .replace('<title>Event — Asian Socials</title>', head)
     .replace('<meta name="description" content="Event details and RSVP — Asian Socials.">', '')
     .replace(`<meta property="og:image" content="${DEFAULT_IMAGE}">`,
              `<meta property="og:image" content="${esc(image)}">`);
+}
+
+/* /e/<id> は1階層深いので、decorate() を通らない場合（id なし・該当イベントなし・
+   取得失敗）でも必ずこれを足します。外すと CSS/JS が /e/ の下を探して全滅します。 */
+function addBase(shell) {
+  return shell.replace('<meta charset="utf-8">', '<meta charset="utf-8"><base href="/">');
 }
 
 /* 会場名・住所から都市を拾います。回はロッテルダムとアムステルダムの両方にあるので、

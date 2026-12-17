@@ -2264,10 +2264,11 @@ function keepLangOnLinks(root) {
     const href = a.getAttribute('href');
     /* 外部リンク・メール・ページ内アンカー・言語メニューは触らない */
     if (!href || /^(#|mailto:|tel:|https?:|\/\/)/i.test(href)) return;
-    const u = new URL(href, location.href);
+    /* document.baseURI は <base href> があればそれを基準にします。
+       location.href を基準にすると、/e/<id> のようなページ上では
+       about.html が /e/about.html になってしまい 404 になります */
+    const u = new URL(href, document.baseURI);
     u.searchParams.set('lang', code);
-    /* フォルダの深さに関わらず動くように、パスは丸ごと使います。
-       最後の1段だけ取り出すと /e/<id> のようなリンクで /e/ が消えて 404 になります */
     a.setAttribute('href', u.pathname + u.search + u.hash);
   });
 }
