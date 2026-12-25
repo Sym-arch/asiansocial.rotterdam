@@ -688,6 +688,21 @@ ul,ol{margin:0;padding:0;list-style:none}
 .stub__qr{display:block;width:min(240px,80%);height:auto;margin:0 auto 20px;background:#fff;image-rendering:pixelated}
 @media (max-width:640px){ .ci__controls{grid-template-columns:minmax(0,1fr)} }
 
+/* 受付の画面は、ふだんのサイトと見間違えないよう濃い青緑にします */
+body.door-page{
+  color-scheme:dark;
+  --ink:#eefaf9;--ink-2:#c3dfdd;--muted:#8fb3b5;
+  --paper:#0b2a33;--paper-2:#103740;
+  --rule:rgba(238,250,249,.2);--rule-soft:rgba(238,250,249,.1);
+  --veil-1:rgba(11,42,51,.94);--veil-2:rgba(11,42,51,.8);--veil-3:rgba(11,42,51,.97);
+  --brand-text:#ff8a9c;
+  background:var(--paper);color:var(--ink);
+}
+.door-page .ci{min-height:calc(100vh - var(--header-h))}
+.door-page .ci select,.door-page .ci__search{background:var(--paper-2);color:var(--ink);border-color:var(--rule)}
+.door-page .ci__result.is-wait{background:var(--paper-2);color:var(--ink)}
+.door-page .ci__bar .ci__count{border:0;padding:0}
+
 /* ---------- ticket ----------
    当日、屋外の暗がりでスマホを見せる画面。
    文字を大きく、要素を少なく、動くものを1つ置きます。 */

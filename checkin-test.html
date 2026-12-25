@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Test QR — Asian Socials</title>
+<meta name="robots" content="noindex">
+<style>
+  body{margin:0;padding:24px;font-family:system-ui,sans-serif;text-align:center;background:#fff;color:#111}
+  button{font:inherit;padding:10px 16px;margin:4px;border:1px solid #999;background:#fff;color:#111;cursor:pointer}
+  button[aria-pressed="true"]{background:#111;color:#fff}
+  #qr svg{width:min(320px,80vw);height:auto;margin:16px auto;display:block}
+</style>
+</head>
+<body>
+<!-- 受付の練習用。checkin.js の「Practice — test QR」の架空の券です -->
+<div>
+  <button type="button" data-code="ASDEMO-TARO">Test Taro (2 people)</button>
+  <button type="button" data-code="ASDEMO-HANAKO">Test Hanako (1 person)</button>
+  <button type="button" data-code="ASDEMO-FAKE">Fake ticket</button>
+</div>
+<div id="qr"></div>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+  const buttons = [...document.querySelectorAll('[data-code]')];
+  function show(btn) {
+    const qr = qrcode(0, 'M');
+    qr.addData(btn.dataset.code);
+    qr.make();
+    document.getElementById('qr').innerHTML = qr.createSvgTag({ cellSize: 8, margin: 32, scalable: true });
+    buttons.forEach(b => b.setAttribute('aria-pressed', b === btn));
+  }
+  buttons.forEach(b => b.addEventListener('click', () => show(b)));
+  show(buttons[0]);
+</script>
+</body>
+</html>

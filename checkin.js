@@ -15,6 +15,38 @@ let CI_COUNTS  = { people_in: 0, people_total: 0 };
 let CI_STREAM  = null;
 let CI_TIMER   = null;
 let CI_BUSY    = false;
+let CI_DEMO    = [];
+
+/* 練習用の回（運営にだけ出します）。名前も合言葉も架空で、DBには何も書きません。
+   合言葉は checkin-test.html のQRと同じにしてください */
+const CI_PRACTICE = 'practice';
+const ciDemoTickets = () => [
+  { id: 'demo-taro',   secret: 'ASDEMO-TARO',   holder_name: 'Test Taro',   quantity: 2, status: 'valid', checked_in_at: null },
+  { id: 'demo-hanako', secret: 'ASDEMO-HANAKO', holder_name: 'Test Hanako', quantity: 1, status: 'valid', checked_in_at: null }
+];
+
+/* 本物の回は DB の関数へ、練習の回はこの画面の中だけで答えます */
+async function ciRpc(name, args) {
+  if (CI_EVENT !== CI_PRACTICE) return callRpc(name, args);
+  const fn = name.split('?')[0];
+  if (fn === 'door_list') return CI_DEMO.map(tk => ({ ...tk }));
+  if (fn === 'door_counts') {
+    const sum = list => list.reduce((n, tk) => n + tk.quantity, 0);
+    return [{ people_in: sum(CI_DEMO.filter(tk => tk.status === 'used')), people_total: sum(CI_DEMO) }];
+  }
+  const tk = CI_DEMO.find(x => fn === 'door_scan' ? x.secret === args.p_secret : x.id === args.p_ticket);
+  if (fn === 'door_set') {
+    if (tk) Object.assign(tk, { status: args.p_in ? 'used' : 'valid', checked_in_at: args.p_in ? new Date().toISOString() : null });
+    return null;
+  }
+  if (!tk) return [{ result: 'not_found' }];
+  const result = tk.status === 'used' ? 'used' : 'ok';
+  if (result === 'ok') Object.assign(tk, { status: 'used', checked_in_at: new Date().toISOString() });
+  return [{ result, ticket_id: tk.id, holder: tk.holder_name, qty: tk.quantity, at_time: tk.checked_in_at }];
+}
+
+/* 受付の「今日」。朝6時までは前の日として扱います（26-door-window.sql と同じ） */
+const ciToday = () => new Date(Date.now() - 6 * 3600e3).toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });
 
 const CI_POLL_MS = 5000;
 const CI_SHOW    = 100;   /* 何千人でも画面が固まらないように、出すのはこの件数まで */
@@ -42,7 +74,7 @@ function pageHTML() {
     <div class="ci__controls">
       <select id="ciEvent" aria-label="Event">
         ${CI_EVENTS.map(e => `<option value="${esc(e.id)}" ${e.id === CI_EVENT ? 'selected' : ''}>
-          ${esc(e.event_date)} — ${esc(e.title)}</option>`).join('')}
+          ${esc(e.event_date ? e.event_date + ' — ' + e.title : e.title)}</option>`).join('')}
       </select>
       <button class="btn btn--brand" type="button" id="ciCam">Start camera</button>
     </div>
@@ -52,10 +84,9 @@ function pageHTML() {
 
     <div class="ci__bar">
       <p class="ci__count"><b id="ciIn">0</b> of <span id="ciTotal">0</span> people in</p>
-      <button class="mini" type="button" id="ciRefresh">Refresh</button>
     </div>
 
-    <input class="ci__search" id="ciSearch" type="search" placeholder="QR not working? Search name or code" autocomplete="off">
+    <input class="ci__search" id="ciSearch" type="search" placeholder="Name or code" aria-label="Search name or code" autocomplete="off">
     <ul class="ci__list" id="ciList"></ul>
 
     <div class="ci__foot">${ciOutButton}</div>`);
@@ -100,7 +131,7 @@ function paintCounts() {
 
 async function pullCounts() {
   if (!CI_EVENT) return;
-  const rows = await callRpc('door_counts', { p_event: CI_EVENT });
+  const rows = await ciRpc('door_counts', { p_event: CI_EVENT });
   CI_COUNTS = rows[0] || CI_COUNTS;
   paintCounts();
 }
@@ -109,7 +140,7 @@ async function pullList() {
   const event = CI_EVENT;
   const all = [];
   for (let from = 0; event; from += CI_PAGE) {
-    const page = await callRpc(`door_list?limit=${CI_PAGE}&offset=${from}`, { p_event: event });
+    const page = await ciRpc(`door_list?limit=${CI_PAGE}&offset=${from}`, { p_event: event });
     all.push(...page);
     if (page.length < CI_PAGE) break;
   }
@@ -139,7 +170,7 @@ async function handleCode(code) {
   CI_BUSY = true;
   showResult('wait', 'Checking…');
   try {
-    const [r] = await callRpc('door_scan', { p_event: CI_EVENT, p_secret: code });
+    const [r] = await ciRpc('door_scan', { p_event: CI_EVENT, p_secret: code });
     const who = r.holder ? `${personName(r.holder)} · ${r.qty} ${r.qty > 1 ? 'people' : 'person'}` : '';
     if (r.result === 'ok') {
       showResult('ok', `Let in ${r.qty}`, who);
@@ -209,7 +240,7 @@ async function startCamera() {
   video.hidden = false;
   await video.play();
   $('#ciCam').textContent = 'Stop camera';
-  showResult('wait', 'Point at the QR code');
+  $('#ciResult').hidden = true;
   scanLoop(CI_STREAM);
 }
 
@@ -218,19 +249,19 @@ async function startCamera() {
 function wirePage() {
   $('#ciEvent').addEventListener('change', () => {
     CI_EVENT = $('#ciEvent').value;
+    CI_DEMO = ciDemoTickets();
     CI_TICKETS = []; CI_COUNTS = { people_in: 0, people_total: 0 }; ciLast = '';
     $('#ciResult').hidden = true;
     paintList(); paintCounts(); reload();
   });
   $('#ciCam').addEventListener('click', startCamera);
-  $('#ciRefresh').addEventListener('click', reload);
   $('#ciSearch').addEventListener('input', paintList);
   $('#ciList').addEventListener('change', async e => {
     const box = e.target.closest('input[type=checkbox][data-id]');
     if (!box) return;
     box.disabled = true;
     try {
-      await callRpc('door_set', { p_ticket: box.dataset.id, p_in: box.checked });
+      await ciRpc('door_set', { p_ticket: box.dataset.id, p_in: box.checked });
     } catch (err) {
       toast(err.message, true);
     }
@@ -261,15 +292,22 @@ async function boot() {
     showAndWire(ciMessage('Could not load your events: ' + err.message, ciOutButton));
     return;
   }
+  /* DB でも絞っていますが、画面でも今日と明日の回だけにします */
+  const today = ciToday();
+  const tomorrow = new Date(Date.parse(today) + 86400e3).toISOString().slice(0, 10);
+  CI_EVENTS = CI_EVENTS.filter(e => e.event_date >= today && e.event_date <= tomorrow);
+  if (await isAdminUser().catch(() => false)) {
+    CI_EVENTS.push({ id: CI_PRACTICE, title: 'Practice — test QR', event_date: '' });
+  }
   if (!CI_EVENTS.length) {
-    showAndWire(ciMessage('This account is not on the door team for any current event.', ciOutButton));
+    showAndWire(ciMessage('No event to check in today or tomorrow for this account.', ciOutButton));
     return;
   }
 
-  /* 今日以降でいちばん近い回を最初に選びます */
-  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });
-  const next = CI_EVENTS.filter(e => e.event_date >= today).pop() || CI_EVENTS[0];
+  /* いちばん近い回を最初に選びます（並びは日付の新しい順） */
+  const next = CI_EVENTS.filter(e => e.event_date).pop() || CI_EVENTS[0];
   if (!CI_EVENTS.some(e => e.id === CI_EVENT)) CI_EVENT = next.id;
+  if (!CI_DEMO.length) CI_DEMO = ciDemoTickets();
 
   showAndWire(pageHTML());
   wirePage();
