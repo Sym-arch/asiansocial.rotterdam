@@ -1046,6 +1046,19 @@ async function adminInvite(email, note) {
   }
   return data;
 }
+/** 受付担当を1回ぶん追加します。アカウントが無ければサーバー側で作ります。 */
+async function adminAddDoorStaff(email, eventId) {
+  if (!(await ensureSession())) throw new Error('Please sign in again.');
+  const res = await fetch('/api/organiser', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + SESSION.access_token },
+    body: JSON.stringify({ email, eventId })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.message || data.error || 'Could not add this person.');
+  return data;
+}
+
 async function adminRemove(userId) {
   try { return await callRpc('admin_remove', { p_user_id: userId }); }
   catch (err) { throw adminError(err); }
@@ -1084,76 +1097,6 @@ async function fetchTicket(secret) {
   if (!res.ok) throw new Error('ticket read failed (' + res.status + ')');
   const rows = await res.json();
   return rows[0] || null;
-}
-
-/* --- 受付（管理者のみ） ------------------------------------------------
-   secret は列の権限から外してあるので、管理者でも取り出せません。
-   受付は名簿から手で通す形になります（それで十分で、かつ安全です）。 */
-
-/* secret は権限から外してあるので、列を明示して取ります */
-const TICKET_COLS = 'id,order_id,user_id,email,event_id,event_title,event_date,' +
-                    'holder_name,quantity,status,checked_in_at,created_at';
-
-async function adminListTickets(eventId) {
-  if (!(await ensureSession())) throw new Error('Not signed in.');
-  const rows = await sbSelect('tickets',
-    'select=' + TICKET_COLS +
-    '&event_id=eq.' + encodeURIComponent(eventId) + '&order=holder_name.asc');
-  await attachMemberNumbers(rows);
-  return rows;
-}
-
-/**
- * 受付で「会員番号は？」と聞いて確かめられるように、予約した人の番号を添えます。
- * チケットに user_id が無い行（アカウント作成と同時の予約など）は、
- * メールアドレスから会員を引きます。
- * 12-member-number.sql が未適用なら列が無いので、番号なしのまま続けます。
- */
-async function attachMemberNumbers(rows) {
-  try {
-    const byEmail = new Map();
-    const loose = [...new Set(rows.filter(r => !r.user_id && r.email).map(r => r.email))];
-    if (loose.length) {
-      const list = loose.map(e => '"' + e.replace(/"/g, '') + '"').join(',');
-      const ps = await sbSelect('profiles', 'select=id,email&email=in.(' + encodeURIComponent(list) + ')');
-      ps.forEach(p => byEmail.set(p.email.toLowerCase(), p.id));
-    }
-    const uidOf = r => r.user_id || byEmail.get(String(r.email || '').toLowerCase()) || null;
-
-    const ids = [...new Set(rows.map(uidOf).filter(Boolean))];
-    if (!ids.length) return;
-    const ms = await sbSelect('memberships', 'select=user_id,member_no&user_id=in.(' + ids.join(',') + ')');
-    const noOf = new Map(ms.map(m => [m.user_id, m.member_no]));
-    rows.forEach(r => { r.member_no = noOf.get(uidOf(r)) || null; });
-  } catch (err) {
-    console.warn('member numbers failed:', err.message);
-  }
-}
-
-/**
- * 受付のチェックを入れる／外す。
- * 取り消せることが大事です。押し間違いは必ず起きるので、
- * 一方通行にすると現場で直せなくなります。
- */
-async function adminSetCheckIn(ticketId, checkedIn) {
-  if (!(await ensureSession())) throw new Error('Not signed in.');
-  const res = await fetch(sbUrl('tickets', 'id=eq.' + encodeURIComponent(ticketId)), {
-    method: 'PATCH',
-    headers: Object.assign(sbHeaders(), { Prefer: 'return=minimal' }),
-    body: JSON.stringify({
-      status: checkedIn ? 'used' : 'valid',
-      checked_in_at: checkedIn ? new Date().toISOString() : null,
-      checked_in_by: checkedIn ? signedInAs() : null
-    })
-  });
-  if (!res.ok) throw new Error('check-in failed (' + res.status + ')');
-
-  sbInsert('ticket_history', {
-    ticket_id: ticketId,
-    action: checkedIn ? 'checked_in' : 'undone',
-    by_email: signedInAs(),
-    detail: { source: 'door' }
-  }).catch(() => {});
 }
 
 /* ---------------------------------------------------------

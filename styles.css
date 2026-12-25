@@ -676,6 +676,16 @@ ul,ol{margin:0;padding:0;list-style:none}
 /* 1fr だけだと、列の幅が中身（いちばん長いイベント名）まで広がり、画面からはみ出します。
    minmax(0,1fr) で画面の幅に収め、選択欄と検索欄も列いっぱいにそろえます */
 .ci__controls > *{min-width:0;width:100%;max-width:100%}
+.ci__video{width:100%;max-height:50vh;object-fit:contain;background:#111;margin-bottom:12px}
+.ci__video[hidden],.ci__result[hidden]{display:none}
+.ci__result{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;
+  padding:20px 14px;margin-bottom:18px;background:#e9e4da;color:var(--ink)}
+.ci__result b{font-size:1.6rem;line-height:1.2}
+.ci__result.is-ok{background:#137333;color:#fff}
+.ci__result.is-used{background:#a35200;color:#fff}
+.ci__result.is-bad{background:#b3261e;color:#fff}
+.ci__search{width:100%;margin-top:14px;padding:12px;font:inherit;border:1px solid var(--rule);background:#fff}
+.stub__qr{display:block;width:min(240px,80%);height:auto;margin:0 auto 20px;background:#fff;image-rendering:pixelated}
 @media (max-width:640px){ .ci__controls{grid-template-columns:minmax(0,1fr)} }
 
 /* ---------- ticket ----------

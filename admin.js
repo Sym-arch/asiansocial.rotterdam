@@ -72,12 +72,13 @@ async function gate() {
   if (currentTab() === 'past') refreshPastAdmin();
   if (currentTab() === 'newsletter') renderNewsletterEvents();
   if (currentTab() === 'insights') renderInsights();
+  if (currentTab() === 'doorstaff') refreshStaff();
 }
 
 /* ---------------------------------------------------------
    タブ。URL の # で覚えるので、再読み込みしても同じタブに戻ります
    --------------------------------------------------------- */
-const TABS = ['events', 'rsvps', 'past', 'newsletter', 'insights', 'organisers'];
+const TABS = ['events', 'rsvps', 'past', 'newsletter', 'insights', 'organisers', 'doorstaff'];
 const currentTab = () => {
   const h = location.hash.slice(1);
   return TABS.includes(h) ? h : 'events';
@@ -91,6 +92,42 @@ function showTab(name) {
   if (name === 'past' && isAdmin) refreshPastAdmin();
   if (name === 'newsletter' && isAdmin) renderNewsletterEvents();
   if (name === 'insights' && isAdmin) renderInsights();
+  if (name === 'doorstaff' && isAdmin) refreshStaff();
+}
+
+/* ---------------------------------------------------------
+   Door staff（回ごとの受付担当）
+   --------------------------------------------------------- */
+function fillStaffEvents() {
+  const sel = $('#dsEvent');
+  const picked = sel.value;
+  const evs = EVENTS.filter(ev => !isPast(ev)).sort(byDate);
+  sel.innerHTML = evs.map(ev => `<option value="${esc(ev.id)}">${esc(fmtDate(ev))} — ${esc(ev.title)}</option>`).join('');
+  if (evs.some(ev => ev.id === picked)) sel.value = picked;
+}
+
+async function refreshStaff() {
+  fillStaffEvents();
+  const event = $('#dsEvent').value;
+  const box = $('#adminStaffList');
+  try {
+    const rows = event ? await callRpc('staff_list', { p_event: event }) : [];
+    if (event !== $('#dsEvent').value) return;
+    $('#dsCount').textContent = rows.length;
+    box.innerHTML = rows.length ? rows.map(s => `
+      <div class="admin-row">
+        <div class="admin-row__main">
+          <strong>${esc(s.name || s.email)}</strong>
+          ${s.name ? `<span>${esc(s.email)}</span>` : ''}
+        </div>
+        <div class="admin-row__act">
+          <button class="mini mini--danger" type="button" data-del-staff="${esc(s.user_id)}">Remove</button>
+        </div>
+      </div>`).join('') : '<div class="empty">Nobody yet. Organisers can always scan.</div>';
+  } catch (err) {
+    $('#dsCount').textContent = '0';
+    box.innerHTML = `<div class="empty">${esc(err.message)}</div>`;
+  }
 }
 
 /* ---------------------------------------------------------
@@ -755,7 +792,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /* Click delegation */
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-admin-out],[data-edit-ev],[data-del-ev],[data-toggle-closed],[data-del-rsvp],[data-del-org],[data-cm-admin-review],[data-cm-admin-photo],[data-save-att]');
+    const t = e.target.closest('[data-admin-out],[data-edit-ev],[data-del-ev],[data-toggle-closed],[data-del-rsvp],[data-del-org],[data-del-staff],[data-cm-admin-review],[data-cm-admin-photo],[data-save-att]');
     if (!t) return;
 
     if (t.dataset.toggleClosed) {
@@ -833,6 +870,13 @@ ${booked.length} booking(s) for ${heads} people will be removed from the door li
         .catch(err => toast(err.message, true));
       return;
     }
+    if (t.dataset.delStaff) {
+      if (!confirm('Remove this person from the door team for this event?')) return;
+      callRpc('staff_remove', { p_event: $('#dsEvent').value, p_user: t.dataset.delStaff })
+        .then(refreshStaff)
+        .catch(err => toast(err.message, true));
+      return;
+    }
     if (t.dataset.delRsvp) {
       if (!confirm('Delete this RSVP?')) return;
       const goneRsvp = t.dataset.delRsvp;
@@ -849,6 +893,27 @@ ${booked.length} booking(s) for ${heads} people will be removed from the door li
     showTab(b.dataset.tab);
   }));
   window.addEventListener('hashchange', () => showTab(currentTab()));
+
+  $('#dsEvent').addEventListener('change', refreshStaff);
+  $('#adminStaffForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const email = $('#dsEmail').value.trim();
+    const eventId = $('#dsEvent').value;
+    if (!eventId) return toast('There is no upcoming event.', true);
+    if (!isEmail(email)) return toast('Enter a valid email address.', true);
+
+    const btn = $('#dsSubmit'), label = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Sending…';
+    try {
+      await adminAddDoorStaff(email, eventId);
+      $('#dsEmail').value = '';
+      toast(email + ' added. We emailed them the scanner link.');
+    } catch (err) {
+      toast(err.message, true);
+    }
+    await refreshStaff();
+    btn.disabled = false; btn.textContent = label;
+  });
 
   $('#adminOrgForm').addEventListener('submit', async e => {
     e.preventDefault();

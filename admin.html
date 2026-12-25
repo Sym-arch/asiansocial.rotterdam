@@ -55,6 +55,7 @@
           <button type="button" data-tab="newsletter">Newsletter</button>
           <button type="button" data-tab="insights">Insights</button>
           <button type="button" data-tab="organisers">Organisers</button>
+          <button type="button" data-tab="doorstaff">Door staff</button>
         </div>
 
         <!-- EVENTS TAB -->
@@ -218,6 +219,32 @@
 
           <div class="admin-head"><h4>Organisers</h4><span class="pill" id="aoCount">0</span></div>
           <div class="admin-list" id="adminOrgList"></div>
+        </section>
+
+        <!-- DOOR STAFF TAB: 回ごとの受付担当 -->
+        <section class="tabpane" data-pane="doorstaff">
+          <div class="notice">
+            Door staff can only scan tickets for the event you pick here. They see names and
+            party size, never email addresses. Access ends the day after the event.
+          </div>
+          <form class="admin-form" id="adminStaffForm">
+            <div class="form-grid">
+              <div class="field">
+                <label for="dsEvent">Event <span class="req">*</span></label>
+                <select id="dsEvent" required></select>
+              </div>
+              <div class="field">
+                <label for="dsEmail">Staff email <span class="req">*</span></label>
+                <input id="dsEmail" type="email" required placeholder="name@example.com">
+              </div>
+            </div>
+            <div class="form-actions">
+              <button class="btn" type="submit" id="dsSubmit">Add and email them</button>
+            </div>
+          </form>
+
+          <div class="admin-head"><h4>Door team for this event</h4><span class="pill" id="dsCount">0</span></div>
+          <div class="admin-list" id="adminStaffList"></div>
         </section>
 
         <!-- RSVPS TAB -->

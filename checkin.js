@@ -1,241 +1,291 @@
 /* =========================================================
-   Asian Socials — 受付チェックリスト（checkin.html）
-   core.js が必要です。運営専用なので英語のみです。
+   Asian Socials — QR受付（checkin.html）
+   core.js が必要です。運営と担当者専用なので英語のみです。
 
-   考え方:
-     防ぎたいのは「販売数より多く入ること」だけです。それは
-     名簿と名前の突合で防げるので、来場者側の消し込みは使いません。
-     受付の人が名前を聞き、この一覧でチェックを入れていきます。
+   使える人は、運営と、その回の担当に登録されたアカウントだけです。
+   判定はすべて DB の関数で行います（25-door-staff.sql）。
 
-     チェックは取り消せます。押し間違いは必ず起きるからです。
-     5秒ごとに読み直すので、受付を2台で分担しても互いの状況が見えます。
+   QRが読めないときのために、名簿を検索して手で通す道も残しています。
    ========================================================= */
 
+let CI_EVENTS  = [];
 let CI_EVENT   = '';
 let CI_TICKETS = [];
+let CI_COUNTS  = { people_in: 0, people_total: 0 };
+let CI_STREAM  = null;
 let CI_TIMER   = null;
+let CI_BUSY    = false;
 
 const CI_POLL_MS = 5000;
+const CI_SHOW    = 100;   /* 何千人でも画面が固まらないように、出すのはこの件数まで */
+const CI_PAGE    = 1000;  /* Supabase が1回に返す上限 */
+const ciCanvas   = document.createElement('canvas');
+let ciLast = '', ciSeen = 0;
 
 function ciShell(inner) {
   return `<section class="sec sec--flush ci"><div class="wrap">${inner}</div></section>`;
 }
 
-function signInPrompt() {
+function ciMessage(text, button) {
   return ciShell(`
     <h1 class="ci__h1">Door check-in</h1>
-    <p class="ci__lead">Sign in with the organiser account to open the guest list.</p>
-    <button class="btn btn--brand" type="button" data-member>Sign in</button>`);
+    <p class="ci__lead">${esc(text)}</p>
+    ${button}`);
 }
 
-function notAdmin() {
-  return ciShell(`
-    <h1 class="ci__h1">Door check-in</h1>
-    <p class="ci__lead">This account is not an organiser account.</p>
-    <button class="mini" type="button" id="ciOut">Sign out</button>`);
-}
+const ciOutButton = '<button class="mini" type="button" id="ciOut">Sign out</button>';
 
-function listHTML() {
-  const evs = EVENTS.slice().sort(byDate).reverse();
-  const inCount = CI_TICKETS.filter(r => r.status === 'used')
-                            .reduce((n, r) => n + (r.quantity || 1), 0);
-  const total   = CI_TICKETS.reduce((n, r) => n + (r.quantity || 1), 0);
-
+function pageHTML() {
   return ciShell(`
     <h1 class="ci__h1">Door check-in</h1>
 
     <div class="ci__controls">
       <select id="ciEvent" aria-label="Event">
-        ${evs.map(e => `<option value="${esc(e.id)}" ${e.id === CI_EVENT ? 'selected' : ''}>
-          ${esc(fmtDate(e))} — ${esc(e.title)}</option>`).join('')}
+        ${CI_EVENTS.map(e => `<option value="${esc(e.id)}" ${e.id === CI_EVENT ? 'selected' : ''}>
+          ${esc(e.event_date)} — ${esc(e.title)}</option>`).join('')}
       </select>
-      <input id="ciSearch" type="search" placeholder="Search by name, code or member no." autocomplete="off">
+      <button class="btn btn--brand" type="button" id="ciCam">Start camera</button>
     </div>
 
+    <video id="ciVideo" class="ci__video" playsinline muted hidden></video>
+    <div class="ci__result" id="ciResult" role="status" aria-live="assertive" hidden></div>
+
     <div class="ci__bar">
-      <p class="ci__count"><b id="ciIn">${inCount}</b> of <span id="ciTotal">${total}</span> people in</p>
+      <p class="ci__count"><b id="ciIn">0</b> of <span id="ciTotal">0</span> people in</p>
       <button class="mini" type="button" id="ciRefresh">Refresh</button>
     </div>
 
-    <ul class="ci__list" id="ciList">
-      ${CI_TICKETS.length ? CI_TICKETS.map(rowHTML).join('')
-                          : '<li class="ci__empty">No bookings for this event yet.</li>'}
-    </ul>
+    <input class="ci__search" id="ciSearch" type="search" placeholder="QR not working? Search name or code" autocomplete="off">
+    <ul class="ci__list" id="ciList"></ul>
 
-    <div class="ci__foot">
-      <a class="btn btn--line" href="index.html">Done</a>
-      <p class="ci__saved" id="ciSaved">Every tick is saved straight away. You can close this page at any time.</p>
-    </div>`);
+    <div class="ci__foot">${ciOutButton}</div>`);
 }
 
-function rowHTML(t) {
-  const used = t.status === 'used';
-  const at = used && t.checked_in_at
-    ? new Date(t.checked_in_at).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })
+function rowHTML(tk) {
+  const used = tk.status === 'used';
+  const off  = tk.status === 'void';
+  const at = used && tk.checked_in_at
+    ? new Date(tk.checked_in_at).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })
     : '';
   return `
-    <li class="ci__row ${used ? 'is-in' : ''}"
-        data-name="${esc([t.holder_name || '', doorCode(t.id), t.member_no ? String(t.member_no).padStart(4, '0') : '']
-                         .join(' ').toLowerCase())}">
+    <li class="ci__row ${used ? 'is-in' : ''}">
       <label>
-        <input type="checkbox" data-id="${esc(t.id)}" ${used ? 'checked' : ''}>
+        <input type="checkbox" data-id="${esc(tk.id)}" ${used ? 'checked' : ''} ${off ? 'disabled' : ''}>
         <span class="ci__who">
-          <b>${esc(personName(t.holder_name))}</b>
-          <span><span class="ci__code">#${esc(doorCode(t.id))}</span>${t.member_no ? ' · ' + esc(fmtMemberNo(t.member_no)) : ''} · ${esc(t.quantity)} ${t.quantity > 1 ? 'people' : 'person'}${at ? ' · ' + esc(at) : ''}</span>
+          <b>${esc(personName(tk.holder_name))}</b>
+          <span><span class="ci__code">#${esc(doorCode(tk.id))}</span> · ${esc(tk.quantity)} ${tk.quantity > 1 ? 'people' : 'person'}${at ? ' · ' + esc(at) : ''}${off ? ' · cancelled' : ''}</span>
         </span>
       </label>
     </li>`;
 }
 
-/* 一覧を作り直さず、数と行だけ差し替えます。
-   検索の入力中に一覧が消えると使いものにならないためです。 */
-function paintRows() {
+function paintList() {
   const list = $('#ciList');
   if (!list) return;
-  const q = ($('#ciSearch') || {}).value || '';
-  list.innerHTML = CI_TICKETS.length
-    ? CI_TICKETS.map(rowHTML).join('')
-    : '<li class="ci__empty">No bookings for this event yet.</li>';
-  applyFilter(q);
-
-  const inCount = CI_TICKETS.filter(r => r.status === 'used')
-                            .reduce((n, r) => n + (r.quantity || 1), 0);
-  const total   = CI_TICKETS.reduce((n, r) => n + (r.quantity || 1), 0);
-  if ($('#ciIn'))    $('#ciIn').textContent = inCount;
-  if ($('#ciTotal')) $('#ciTotal').textContent = total;
+  const needle = $('#ciSearch').value.trim().toLowerCase().replace(/^#/, '');
+  const hits = needle
+    ? CI_TICKETS.filter(tk => (tk.holder_name + ' ' + doorCode(tk.id)).toLowerCase().includes(needle))
+    : CI_TICKETS;
+  const more = hits.length - CI_SHOW;
+  list.innerHTML = (hits.length
+    ? hits.slice(0, CI_SHOW).map(rowHTML).join('')
+    : `<li class="ci__empty">${CI_TICKETS.length ? 'No match.' : 'No bookings for this event yet.'}</li>`)
+    + (more > 0 ? `<li class="ci__empty">${more} more — search to find them.</li>` : '');
 }
 
-/* 保存ボタンが無いので、保存されたことは見せないと不安になります */
-function flashSaved() {
-  const el = $('#ciSaved');
-  if (!el) return;
-  el.textContent = 'Saved';
-  el.classList.add('is-on');
-  clearTimeout(flashSaved._t);
-  flashSaved._t = setTimeout(() => {
-    el.classList.remove('is-on');
-    el.textContent = 'Every tick is saved straight away. You can close this page at any time.';
-  }, 1600);
+function paintCounts() {
+  if ($('#ciIn'))    $('#ciIn').textContent = CI_COUNTS.people_in;
+  if ($('#ciTotal')) $('#ciTotal').textContent = CI_COUNTS.people_total;
 }
 
-function applyFilter(q) {
-  /* 「#A7K2」と打たれても引けるように、先頭の # は外します */
-  const needle = (q || '').trim().toLowerCase().replace(/^#/, '');
-  $$('#ciList .ci__row').forEach(li => {
-    li.hidden = needle && !li.dataset.name.includes(needle);
-  });
-}
-
-async function pull(repaintOnly) {
+async function pullCounts() {
   if (!CI_EVENT) return;
+  const rows = await callRpc('door_counts', { p_event: CI_EVENT });
+  CI_COUNTS = rows[0] || CI_COUNTS;
+  paintCounts();
+}
+
+async function pullList() {
+  const event = CI_EVENT;
+  const all = [];
+  for (let from = 0; event; from += CI_PAGE) {
+    const page = await callRpc(`door_list?limit=${CI_PAGE}&offset=${from}`, { p_event: event });
+    all.push(...page);
+    if (page.length < CI_PAGE) break;
+  }
+  if (event !== CI_EVENT) return;
+  CI_TICKETS = all;
+  paintList();
+}
+
+const reload = () => Promise.all([pullList(), pullCounts()]).catch(err => toast(err.message, true));
+
+/* --- カメラ ------------------------------------------------------------- */
+
+function showResult(kind, title, detail) {
+  const box = $('#ciResult');
+  box.hidden = false;
+  box.className = 'ci__result is-' + kind;
+  box.innerHTML = `<b>${esc(title)}</b>${detail ? `<span>${esc(detail)}</span>` : ''}`;
+}
+
+async function handleCode(code) {
+  /* かざしっぱなしの同じQRを「使用済み」と鳴らさないようにします */
+  const now = Date.now();
+  const same = code === ciLast && now - ciSeen < 2500;
+  ciLast = code; ciSeen = now;
+  if (same || CI_BUSY) return;
+
+  CI_BUSY = true;
+  showResult('wait', 'Checking…');
   try {
-    CI_TICKETS = await adminListTickets(CI_EVENT);
+    const [r] = await callRpc('door_scan', { p_event: CI_EVENT, p_secret: code });
+    const who = r.holder ? `${personName(r.holder)} · ${r.qty} ${r.qty > 1 ? 'people' : 'person'}` : '';
+    if (r.result === 'ok') {
+      showResult('ok', `Let in ${r.qty}`, who);
+      const hit = CI_TICKETS.find(tk => tk.id === r.ticket_id);
+      if (hit) { hit.status = 'used'; hit.checked_in_at = r.at_time; paintList(); }
+      pullCounts().catch(() => {});
+    } else if (r.result === 'used') {
+      const at = r.at_time ? new Date(r.at_time).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' }) : '';
+      showResult('used', 'Already used' + (at ? ' at ' + at : ''), who);
+    } else if (r.result === 'wrong_event') {
+      showResult('bad', 'Ticket is for another event');
+    } else if (r.result === 'void') {
+      showResult('bad', 'Cancelled ticket', who);
+    } else {
+      showResult('bad', 'Not a valid ticket');
+    }
+    if (navigator.vibrate) navigator.vibrate(r.result === 'ok' ? 100 : [100, 80, 100]);
   } catch (err) {
-    if (!repaintOnly) toast(err.message, true);
+    ciLast = '';   /* 通信の失敗は、同じQRをすぐ読み直せるようにします */
+    showResult('bad', 'Could not check — try again', err.message);
+  }
+  CI_BUSY = false;
+}
+
+async function scanLoop(stream) {
+  const video = $('#ciVideo');
+  const ctx = ciCanvas.getContext('2d', { willReadFrequently: true });
+  while (CI_STREAM === stream) {
+    if (video.videoWidth && !document.hidden) {
+      ciCanvas.width = video.videoWidth;
+      ciCanvas.height = video.videoHeight;
+      ctx.drawImage(video, 0, 0);
+      try {
+        const found = await ZXingWASM.readBarcodes(
+          ctx.getImageData(0, 0, ciCanvas.width, ciCanvas.height),
+          { formats: ['QRCode'], tryHarder: true, maxNumberOfSymbols: 1 });
+        if (found.length && found[0].text && CI_STREAM === stream) await handleCode(found[0].text);
+      } catch (err) {
+        showResult('bad', 'Scanner could not load', 'Check the connection, or use the search below.');
+        stopCamera();
+        return;
+      }
+    }
+    await new Promise(r => setTimeout(r, 80));
+  }
+}
+
+function stopCamera() {
+  if (CI_STREAM) CI_STREAM.getTracks().forEach(tr => tr.stop());
+  CI_STREAM = null;
+  if ($('#ciVideo')) $('#ciVideo').hidden = true;
+  if ($('#ciCam'))   $('#ciCam').textContent = 'Start camera';
+}
+
+async function startCamera() {
+  if (CI_STREAM) { stopCamera(); return; }
+  try {
+    CI_STREAM = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }
+    });
+  } catch (err) {
+    showResult('bad', 'Camera not available', 'Allow camera access in your browser, or use the search below.');
     return;
   }
-  paintRows();
+  const video = $('#ciVideo');
+  video.srcObject = CI_STREAM;
+  video.hidden = false;
+  await video.play();
+  $('#ciCam').textContent = 'Stop camera';
+  showResult('wait', 'Point at the QR code');
+  scanLoop(CI_STREAM);
 }
 
-async function refresh() {
-  if (!CI_EVENT && EVENTS.length) {
-    const up = upcoming();
-    CI_EVENT = (up[0] || EVENTS[0]).id;
-  }
-  try {
-    CI_TICKETS = CI_EVENT ? await adminListTickets(CI_EVENT) : [];
-  } catch (err) {
-    toast(err.message, true);
-    CI_TICKETS = [];
-  }
-  $('#checkinMain').innerHTML = listHTML();
-  wireList();
-  initShell();
-  startPolling();
-}
+/* --- 画面 --------------------------------------------------------------- */
 
-function startPolling() {
-  clearInterval(CI_TIMER);
-  CI_TIMER = setInterval(() => {
-    if (!document.hidden) pull(true);
-  }, CI_POLL_MS);
-}
-
-function wireList() {
-  const sel = $('#ciEvent');
-  if (sel) sel.addEventListener('change', () => { CI_EVENT = sel.value; refresh(); });
-
-  const search = $('#ciSearch');
-  if (search) search.addEventListener('input', () => applyFilter(search.value));
-
-  const btn = $('#ciRefresh');
-  if (btn) btn.addEventListener('click', () => pull(false));
-
-  const list = $('#ciList');
-  if (list) list.addEventListener('change', async e => {
+function wirePage() {
+  $('#ciEvent').addEventListener('change', () => {
+    CI_EVENT = $('#ciEvent').value;
+    CI_TICKETS = []; CI_COUNTS = { people_in: 0, people_total: 0 }; ciLast = '';
+    $('#ciResult').hidden = true;
+    paintList(); paintCounts(); reload();
+  });
+  $('#ciCam').addEventListener('click', startCamera);
+  $('#ciRefresh').addEventListener('click', reload);
+  $('#ciSearch').addEventListener('input', paintList);
+  $('#ciList').addEventListener('change', async e => {
     const box = e.target.closest('input[type=checkbox][data-id]');
     if (!box) return;
-    const id = box.dataset.id;
-    const on = box.checked;
-    const row = box.closest('.ci__row');
-    row.classList.toggle('is-in', on);
     box.disabled = true;
     try {
-      await adminSetCheckIn(id, on);
-      const hit = CI_TICKETS.find(t => t.id === id);
-      if (hit) { hit.status = on ? 'used' : 'valid'; hit.checked_in_at = on ? new Date().toISOString() : null; }
-      paintRows();
-      flashSaved();
+      await callRpc('door_set', { p_ticket: box.dataset.id, p_in: box.checked });
     } catch (err) {
       toast(err.message, true);
-      box.checked = !on;
-      row.classList.toggle('is-in', !on);
     }
-    box.disabled = false;
+    await reload();
   });
+}
+
+function showAndWire(html) {
+  stopCamera();
+  clearInterval(CI_TIMER);
+  $('#checkinMain').innerHTML = html;
+  const out = $('#ciOut');
+  if (out) out.addEventListener('click', () => { signOut(); boot(); });
+  initShell();
 }
 
 async function boot() {
   if (!isSignedIn()) {
-    clearInterval(CI_TIMER);
-    $('#checkinMain').innerHTML = signInPrompt();
-    initShell();
+    showAndWire(ciMessage('Sign in with your staff account to start checking tickets.',
+      '<button class="btn btn--brand" type="button" data-member>Sign in</button>'));
     return;
   }
   await loadMember();
 
-  let admin = false, failed = '';
   try {
-    admin = await isAdminUser();
-  } catch (err) { failed = err.message; }
-
-  if (failed) {
-    /* 「管理者ではない」と「確認できなかった」は別物です。
-       混ぜると原因が分からなくなります。 */
-    clearInterval(CI_TIMER);
-    $('#checkinMain').innerHTML = ciShell(`
-      <h1 class="ci__h1">Door check-in</h1>
-      <p class="ci__lead">Could not check this account: ${esc(failed)}</p>
-      <button class="mini" type="button" id="ciOut">Sign out and try again</button>`);
-    $('#ciOut').addEventListener('click', () => { signOut(); boot(); });
-    initShell();
+    CI_EVENTS = await callRpc('my_door_events');
+  } catch (err) {
+    showAndWire(ciMessage('Could not load your events: ' + err.message, ciOutButton));
+    return;
+  }
+  if (!CI_EVENTS.length) {
+    showAndWire(ciMessage('This account is not on the door team for any current event.', ciOutButton));
     return;
   }
 
-  if (!admin) {
-    clearInterval(CI_TIMER);
-    $('#checkinMain').innerHTML = notAdmin();
-    $('#ciOut').addEventListener('click', () => { signOut(); boot(); });
-    initShell();
-    return;
-  }
-  await refresh();
+  /* 今日以降でいちばん近い回を最初に選びます */
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });
+  const next = CI_EVENTS.filter(e => e.event_date >= today).pop() || CI_EVENTS[0];
+  if (!CI_EVENTS.some(e => e.id === CI_EVENT)) CI_EVENT = next.id;
+
+  showAndWire(pageHTML());
+  wirePage();
+  await reload();
+  /* 名簿は大きいので、数だけをこまめに、名簿は1分ごとに読み直します */
+  let tick = 0;
+  CI_TIMER = setInterval(() => {
+    if (document.hidden) return;
+    if (++tick % 12 === 0) reload();
+    else pullCounts().catch(() => {});
+  }, CI_POLL_MS);
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  const y = $('#year'); if (y) y.textContent = new Date().getFullYear();
   document.addEventListener('member:changed', () => { closeMemberModal(); boot(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(true); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && CI_EVENT) reload(); });
   $('#checkinMain').innerHTML = ciShell('<div class="empty">…</div>');
-  loadContent().catch(() => {}).then(boot);
+  boot();
 });

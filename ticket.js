@@ -35,6 +35,16 @@ function pastHTML() {
     <a class="btn btn--line" href="profile.html">${esc(t('ticket.eventPastLink'))}</a>`);
 }
 
+/* 受付で読むQR。中身はチケットの鍵だけで、担当者のサインインが無ければ何もできません。
+   部品が読み込めなくても、番号と名前で受付できます。 */
+function qrHTML() {
+  if (typeof qrcode !== 'function') return '';
+  const qr = qrcode(0, 'M');
+  qr.addData(T_SECRET);
+  qr.make();
+  return `<img class="stub__qr" src="${qr.createDataURL(8, 32)}" alt="QR code">`;
+}
+
 /* 半券型。上が券面（誰が・何に・いつ）、切り取り線の下が受付用（人数と番号）。
    受付の人は下半分だけ見れば通せます。 */
 function ticketHTML(tk) {
@@ -69,6 +79,8 @@ function ticketHTML(tk) {
       </div>
 
       <div class="stub__perf" aria-hidden="true"></div>
+
+      ${!used && !off ? qrHTML() : ''}
 
       <div class="stub__foot">
         <div>
