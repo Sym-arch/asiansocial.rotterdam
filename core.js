@@ -276,8 +276,18 @@ async function uploadImage(file) {
   if (!/^image\//.test(file.type)) throw new Error('That file is not an image.');
 
   const s = CONFIG.supabase;
-  const name = Date.now().toString(36) + '-' +
-               file.name.toLowerCase().replace(/[^a-z0-9.\-]+/g, '-').replace(/^-+|-+$/g, '');
+  let name = Date.now().toString(36) + '-' +
+             file.name.toLowerCase().replace(/[^a-z0-9.\-]+/g, '-').replace(/^-+|-+$/g, '');
+
+  /* 写真は配信量がそのまま利用枠に響くので、縮めて JPEG にしてから置きます
+     （shrinkImage は community.js。管理画面では読み込まれています） */
+  if (typeof shrinkImage === 'function') {
+    const small = await shrinkImage(file, 1600, 0.85);
+    if (small !== file) {
+      file = small;
+      name = name.replace(/\.[a-z0-9]+$/, '') + '.jpg';
+    }
+  }
 
   if (supabaseReady()) {
     const base = s.url.replace(/\/+$/, '');
@@ -293,7 +303,7 @@ async function uploadImage(file) {
         /* No x-upsert: an upsert is checked against the UPDATE policy, which
            would force a second policy in Supabase. File names already carry a
            timestamp, so a plain insert never collides. */
-        'cache-control': '31536000'
+        'cache-control': 'max-age=31536000'
       },
       body: file
     });

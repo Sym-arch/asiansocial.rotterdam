@@ -96,10 +96,10 @@ function loadImageFile(file) {
 const canvasToJpeg = (c, q) => new Promise((resolve, reject) =>
   c.toBlob(b => (b ? resolve(b) : reject(new Error(t('cm.err.photo')))), 'image/jpeg', q));
 
-async function shrinkImage(file) {
+async function shrinkImage(file, max = CM_PHOTO_MAX, quality = CM_PHOTO_QUALITY) {
   const img = await loadImageFile(file);
   const w0 = img.naturalWidth, h0 = img.naturalHeight;
-  const scale = Math.min(1, CM_PHOTO_MAX / Math.max(w0, h0));
+  const scale = Math.min(1, max / Math.max(w0, h0));
   const isJpeg = /^image\/jpe?g$/i.test(file.type);
 
   /* 縮めなくてよい JPEG は、そのまま使います */
@@ -123,7 +123,7 @@ async function shrinkImage(file) {
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, tw, th);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(src, 0, 0, tw, th);
-  const out = await canvasToJpeg(c, CM_PHOTO_QUALITY);
+  const out = await canvasToJpeg(c, quality);
 
   /* 作り直したほうが大きいなら、元の JPEG を使います */
   return (isJpeg && out.size >= file.size) ? file : out;
@@ -142,7 +142,7 @@ async function uploadCommunityPhoto(eventId, file) {
       apikey: CONFIG.supabase.anonKey,
       Authorization: 'Bearer ' + sbToken(),
       'Content-Type': 'image/jpeg',
-      'cache-control': '31536000'
+      'cache-control': 'max-age=31536000'
     },
     body: blob
   });
