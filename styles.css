@@ -702,6 +702,7 @@ body.door-page{
 .door-page .ci select,.door-page .ci__search{background:var(--paper-2);color:var(--ink);border-color:var(--rule)}
 .door-page .ci__result.is-wait{background:var(--paper-2);color:var(--ink)}
 .door-page .ci__bar .ci__count{border:0;padding:0}
+.door-page .toast:not(.is-on){visibility:hidden}
 
 /* ---------- ticket ----------
    当日、屋外の暗がりでスマホを見せる画面。
