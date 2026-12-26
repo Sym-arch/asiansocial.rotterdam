@@ -395,7 +395,7 @@ function renderEvent(ev) {
 
 function loadingState() {
   $('#eventMain').innerHTML =
-    '<div class="wrap" style="padding:90px 0 60px"><div class="empty">Loading the event…</div></div>';
+    `<div class="wrap" style="padding:90px 0 60px">${loadingHTML()}</div>`;
 }
 
 document.addEventListener('DOMContentLoaded', () => {

@@ -947,6 +947,8 @@ ${booked.length} booking(s) for ${heads} people will be removed from the door li
       return toast('Early bird is ticked — fill in the price.', true);
     if ($('#aeEarlyOn').checked && !$('#aeEarlyUntil').value && !$('#aeEarlyLimit').value.trim())
       return toast('Early bird is ticked — set a last day, a ticket limit, or both.', true);
+    if ($('#aeEarlyOn').checked && $('#aeEarlyUntil').value > $('#aeDate').value)
+      return toast('The early bird last day is after the event date — check the year.', true);
 
     const id = $('#aeId').value;
     const existing = EVENTS.find(x => x.id === id);

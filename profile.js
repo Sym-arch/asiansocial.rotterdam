@@ -23,6 +23,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initShell();
 
   /* 予約の突き合わせにイベント一覧が要ります。読めなくても表示は続けます */
+  if (isSignedIn()) $('#memberBody').innerHTML = loadingHTML();
   await loadContent().catch(() => {});
 
   await renderMemberModal();

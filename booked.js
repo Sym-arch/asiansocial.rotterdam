@@ -243,7 +243,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (rsvp && ev) render(rsvp, ev);
     else if (contentSource === 'loading') {
       $('#bookedMain').innerHTML =
-        `<div class="wrap" style="padding:90px 0 60px"><div class="empty">${esc(t('booked.loading'))}</div></div>`;
+        `<div class="wrap" style="padding:90px 0 60px">${loadingHTML()}</div>`;
     } else noBooking();
   });
 });

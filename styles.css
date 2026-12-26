@@ -1690,3 +1690,10 @@ button.acct-ticket[disabled]{opacity:.5;cursor:default}
 #adForm{margin-bottom:30px}
 #adForm[hidden]{display:none}
 @media(max-width:860px){ .adrow__img{width:80px} }
+
+/* 読み込み中：横に並んだ3つの点が順に波打ちます */
+.dots{display:flex;justify-content:center;gap:8px;padding:40px 0}
+.dots i{width:9px;height:9px;border-radius:50%;background:var(--muted);animation:dots 1s infinite ease-in-out}
+.dots i:nth-child(2){animation-delay:.15s}
+.dots i:nth-child(3){animation-delay:.3s}
+@keyframes dots{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-8px);opacity:1}}

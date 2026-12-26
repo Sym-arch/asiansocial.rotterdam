@@ -37,7 +37,8 @@ function renderEventRail() {
      （管理画面では引き続き全部見えます） */
   const next = upcoming();
   const all = next;
-  track.innerHTML = all.length
+  track.innerHTML = contentSource === 'loading' && !EVENTS.length ? loadingHTML()
+    : all.length
     ? all.map(eventCardHTML).join('')
     : `<div class="empty empty--rail">
          <b>${esc(t('events.none'))}</b>

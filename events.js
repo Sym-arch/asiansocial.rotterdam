@@ -31,7 +31,8 @@ function allEventsHTML() {
 function renderAllEvents() {
   const box = $('#eventsAll');
   if (!box) return;
-  box.innerHTML = allEventsHTML();
+  /* 控えが無い初回は「ありません」ではなく、読み込み中を出します */
+  box.innerHTML = contentSource === 'loading' && !EVENTS.length ? loadingHTML() : allEventsHTML();
   initShell();
 }
 

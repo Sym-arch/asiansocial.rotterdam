@@ -1169,7 +1169,7 @@ async function renderMemberModal() {
   if (head) head.textContent = document.body.classList.contains('admin-body') ? 'Organiser sign-in' : t('account.title');
 
   if (isSignedIn()) {
-    body.innerHTML = '<div class="empty" style="padding:40px 0">\u2026</div>';
+    body.innerHTML = loadingHTML();
     let [, rsvps, tickets, admin] = await Promise.all([
       loadMember(), loadMyRsvps(), loadMyTickets(), isAdminUser().catch(() => false)
     ]);
@@ -2007,7 +2007,10 @@ const inputToCents = v => Math.max(0, Math.round((parseFloat(String(v).replace('
 
 /** 早割が今日まだ有効か。 */
 function earlyBirdActive(ev) {
-  if (!ev || !ev.earlyBird || !ev.earlyBirdUntil) return false;
+  if (!ev || !ev.earlyBird) return false;
+  if (!ev.earlyBirdUntil && ev.earlyBirdLimit == null) return false;
+  if (ev.earlyBirdFull) return false;            /* 枚数の上限に達した回 */
+  if (!ev.earlyBirdUntil) return true;
   const [y, m, d] = String(ev.earlyBirdUntil).split('-').map(Number);
   /* その日の終わりまで有効にします。締切当日に買えないのは不親切なので */
   return Date.now() <= new Date(y, (m || 1) - 1, d || 1, 23, 59, 59).getTime();
@@ -2042,6 +2045,21 @@ function priceFor(ev, tier) {
 }
 let contentSource = supabaseReady() ? 'loading' : 'local';
 
+/* 枚数の上限でアーリーバードが終わった回の id（28-early-bird-full.sql） */
+async function loadEarlyBirdFull() {
+  try {
+    const key = CONFIG.supabase.anonKey;
+    const res = await fetch(sbUrl('rpc/early_bird_full'), {
+      method: 'POST', body: '{}',
+      headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }
+    });
+    return res.ok ? await res.json() : null;
+  } catch { return null; }
+}
+
+/* 読み込み中の、波打つ3つの点 */
+const loadingHTML = () => '<div class="dots" role="status" aria-label="Loading"><i></i><i></i><i></i></div>';
+
 /**
  * Pull the events from Supabase into EVENTS.
  * 読めなかったときは、この端末に残っている前回の内容をそのまま使います。
@@ -2051,7 +2069,10 @@ async function loadContent() {
   if (!supabaseReady()) return false;
   let loaded = 0;
   try {
-    EVENTS = (await sbSelect('events', 'order=date.asc')).map(evFromRow);
+    const [rows, full] = await Promise.all([sbSelect('events', 'order=date.asc'), loadEarlyBirdFull()]);
+    EVENTS = rows.map(evFromRow);
+    /* 確かめられなかったときは通常の価格を出します。決済より安く見せないためです */
+    EVENTS.forEach(ev => { ev.earlyBirdFull = ev.earlyBirdLimit != null && (!full || full.includes(ev.id)); });
     DB.set('events', EVENTS);
     loaded++;
   } catch (err) {

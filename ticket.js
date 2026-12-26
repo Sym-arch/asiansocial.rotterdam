@@ -162,7 +162,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   if (!T_SECRET) { render(null); return; }
 
-  $('#ticketMain').innerHTML = ticketShell('<div class="empty">…</div>');
+  $('#ticketMain').innerHTML = ticketShell(loadingHTML());
   /* 会場と時刻、そして終わった回かどうかを出すために内容も読みます
      （失敗してもキャッシュ済みの内容で表示は続けます） */
   await loadContent().catch(() => {});
