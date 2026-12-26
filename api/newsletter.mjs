@@ -1,6 +1,7 @@
 /* =========================================================
-   POST /api/newsletter   { eventIds: string[], subject?: string, intro?: string }
-   会員全員に、これからのイベントを知らせるメールを送ります。
+   POST /api/newsletter   { subject: string, intro?: string, eventIds?: string[], test?: boolean }
+   会員全員にお知らせを送ります。これからのイベントは付けても付けなくても構いません。
+   test を付けると、操作している本人にだけ届きます。
 
    reminder.mjs（予約した人への開催前の案内）とは別物です。
    こちらは「会員であれば誰にでも」送るお知らせで、本人が配信停止に
@@ -25,10 +26,10 @@ export default async function handler(req, res) {
   catch { return send(res, 400, { error: 'bad_request' }); }
 
   const eventIds = Array.isArray(body.eventIds) ? body.eventIds.map(String).filter(Boolean) : [];
-  if (!eventIds.length) return send(res, 400, { error: 'missing_events' });
   const subject = String(body.subject || '').trim().slice(0, 150);
-  const intro   = String(body.intro || '').trim().slice(0, 2000);
+  const intro   = String(body.intro || '').trim().slice(0, 5000);
   if (!subject) return send(res, 400, { error: 'missing_subject' });
+  if (!intro && !eventIds.length) return send(res, 400, { error: 'missing_message' });
 
   try {
     /* --- 主催者本人か ---------------------------------------------------- */
@@ -42,14 +43,15 @@ export default async function handler(req, res) {
     /* --- 何を、誰に ------------------------------------------------------
        in.() を組み立てるより、全件読んで選んだ id だけに絞るほうが単純で、
        書式の間違いも起きません。イベントの件数はたかが知れています。 */
-    const allEvents = await sb('events?select=*&order=date.asc');
+    const allEvents = eventIds.length ? await sb('events?select=*&order=date.asc') : [];
     const idSet = new Set(eventIds);
     const events = allEvents.filter(ev => idSet.has(String(ev.id)));
-    if (!events.length) return send(res, 404, { error: 'events_not_found' });
+    if (eventIds.length && !events.length) return send(res, 404, { error: 'events_not_found' });
 
     /* 配信停止していない会員だけ。メールが無い行は送りようがないので外します */
-    const profiles = await sb(
-      'profiles?select=id,email,name&marketing_opt_out=eq.false&email=not.is.null'
+    const profiles = await sb(body.test === true
+      ? 'profiles?select=id,email,name&id=eq.' + encodeURIComponent(user.id)
+      : 'profiles?select=id,email,name&marketing_opt_out=eq.false&email=not.is.null'
     );
     const people = profiles.filter(p => String(p.email || '').includes('@'));
     if (!people.length) return send(res, 200, { sent: 0, recipients: 0 });
@@ -131,11 +133,12 @@ function newsletterHTML({ events, name, intro, origin, unsub }) {
            style="width:600px;max-width:100%;margin:0 auto;background:#faf7f2">
       <tr><td style="padding:30px 32px 0">
         <div style="font-size:11px;font-weight:bold;letter-spacing:2.4px;text-transform:uppercase;color:#c10e2e">
-          What's coming up</div>
+          ${events.length ? "What's coming up" : 'Asian Socials'}</div>
         <h1 style="margin:16px 0 0;font-size:30px;line-height:1.15;color:#0e0b14">Hi ${esc(first)},</h1>
         ${intro ? `<p style="margin:18px 0 0;font-size:16px;line-height:1.6;color:#3a3348;white-space:pre-line">${esc(intro)}</p>` : ''}
       </td></tr>
 
+      ${!events.length ? '' : `
       <tr><td style="padding:10px 32px 0">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
           ${events.map(ev => eventRowHTML(ev, origin)).join('')}
@@ -150,11 +153,11 @@ function newsletterHTML({ events, name, intro, origin, unsub }) {
                       font-size:14px;font-weight:bold">See all events</a>
           </td>
         </tr></table>
-      </td></tr>
+      </td></tr>`}
 
       <tr><td style="padding:30px 32px 34px">
         <p style="margin:0;font-size:16px;color:#3a3348">
-          See you in Rotterdam,<br><strong style="color:#0e0b14">Asian Socials</strong></p>
+          See you soon,<br><strong style="color:#0e0b14">Asian Socials</strong></p>
         <p style="margin:20px 0 0;font-size:12px;color:#9a93a6">
           <a href="${esc(origin)}" style="color:#9a93a6">${esc(String(origin).replace(/^https?:\/\//, ''))}</a>
           &nbsp;·&nbsp;

@@ -116,7 +116,7 @@ function applyRoute() {
   if (!isAdmin) return;
   renderAdmin();
   if (view === 'email') renderNewsletterEvents();
-  if (view === 'insights') renderInsights();
+  if (view === 'insights') { renderKpi(); renderInsights(); }
   if (view === 'team') refreshOrganisers();
   if (view === 'event' && id && sub === 'staff') refreshStaff();
   if (view === 'event' && id && sub === 'media') { renderMedia(); refreshPastAdmin(); }
@@ -367,66 +367,70 @@ function renderKpi() {
 }
 
 /* ---------------------------------------------------------
-   NEWSLETTER タブ
-   これからの回から選んだものを、会員全員（配信停止していない人）に
-   知らせます。送信そのものは /api/newsletter（サーバー側）が行います。
+   EMAIL
+   会員全員（配信停止していない人）へのお知らせです。件名と本文が基本で、
+   これからの回は付けたいときだけ選びます。
+   送信そのものは /api/newsletter（サーバー側）が行います。
    --------------------------------------------------------- */
 function renderNewsletterEvents() {
   const box = $('#nlEvents');
   if (!box) return;
+  /* 画面を開き直しても、選んだものは残します */
+  const picked = new Set($$('#nlEvents input:checked').map(c => c.value));
   const list = upcoming();
   box.innerHTML = list.length ? list.map(ev => `
     <label class="nl-event">
-      <input type="checkbox" value="${esc(ev.id)}" checked>
+      <input type="checkbox" value="${esc(ev.id)}"${picked.has(ev.id) ? ' checked' : ''}>
       <span class="nl-event__img">${ev.image ? `<img src="${esc(ev.image)}" alt="" loading="lazy">` : ''}</span>
       <span class="nl-event__body">
         <b>${esc(ev.title)}</b>
         <span>${esc(fmtDate(ev, { day: 'numeric', month: 'short' }))} · ${esc(ev.venue)}</span>
       </span>
-    </label>`).join('') : '<p class="empty">No upcoming events to feature yet.</p>';
+    </label>`).join('') : '<p class="empty">No upcoming events.</p>';
   updateNlCount();
 }
 
 function updateNlCount() {
-  const n = $$('#nlEvents input[type=checkbox]:checked').length;
-  $('#nlCount').textContent = n + (n === 1 ? ' event picked' : ' events picked');
+  $('#nlCount').textContent = $$('#nlEvents input[type=checkbox]:checked').length;
 }
 
-function wireNewsletter() {
-  const box = $('#nlEvents');
-  if (box) box.addEventListener('change', e => { if (e.target.matches('input[type=checkbox]')) updateNlCount(); });
+async function submitEmail(btn, test) {
+  const ids = $$('#nlEvents input[type=checkbox]:checked').map(c => c.value);
+  const subject = $('#nlSubject').value.trim();
+  const message = $('#nlIntro').value.trim();
+  if (!subject) return toast('Write a subject line first.', true);
+  if (!message) return toast('Write a message first.', true);
 
-  $('#nlSend').addEventListener('click', async (e) => {
-    const ids = $$('#nlEvents input[type=checkbox]:checked').map(c => c.value);
-    const subject = $('#nlSubject').value.trim();
-    const intro = $('#nlIntro').value.trim();
-    if (!ids.length) return toast('Pick at least one event first.', true);
-    if (!subject) return toast('Write a subject line first.', true);
-
+  if (!test) {
     let recipients = 0;
     try {
       const rows = await sbSelect('profiles', 'select=id&marketing_opt_out=eq.false');
       recipients = rows.length;
     } catch { /* 数えられなくても、送る前の確認はできます */ }
-
-    const ask = `Send "${subject}" with ${ids.length} event${ids.length > 1 ? 's' : ''} to` +
+    const ask = `Send "${subject}" to` +
       (recipients ? ` ${recipients} member(s)` : ' every member who hasn’t unsubscribed') +
       `?\n\nThey receive it straight away.`;
     if (!confirm(ask)) return;
+  }
 
-    const btn = e.currentTarget;
-    btn.disabled = true;
-    const was = btn.textContent;
-    btn.textContent = 'Sending…';
-    try {
-      const out = await sendNewsletter(ids, subject, intro);
-      toast('Sent to ' + (out.recipients || recipients || 0) + ' member(s).');
-    } catch (err) {
-      toast(err.message, true);
-    } finally {
-      btn.disabled = false; btn.textContent = was;
-    }
-  });
+  const was = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Sending…';
+  try {
+    const out = await sendNewsletter(ids, subject, message, test);
+    if (test && !out.recipients) throw new Error('No member profile found for your account.');
+    toast(test ? 'Test sent to ' + signedInAs() + '.' : 'Sent to ' + (out.recipients || 0) + ' member(s).');
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    btn.disabled = false; btn.textContent = was;
+  }
+}
+
+function wireNewsletter() {
+  $('#nlEvents').addEventListener('change', updateNlCount);
+  $('#nlSend').addEventListener('click', e => submitEmail(e.currentTarget, false));
+  $('#nlTest').addEventListener('click', e => submitEmail(e.currentTarget, true));
 }
 
 /* ---------------------------------------------------------
@@ -664,11 +668,8 @@ function renderAdmin() {
   const past = EVENTS.filter(isPast).sort(byDate).reverse();
   $('#aeCount').textContent = next.length;
   $('#apCount').textContent = past.length;
-  /* 開いたままの「…」は、描き直しても閉じないようにします */
-  const open = ($('.adm-card details[open]') || {}).dataset;
-  const openId = open ? open.ev : '';
-  $('#adminUpcoming').innerHTML = next.length ? next.map(ev => adminCardHTML(ev, openId)).join('') : '<div class="empty">No upcoming events.</div>';
-  $('#adminPast').innerHTML = past.length ? past.map(ev => adminCardHTML(ev, openId)).join('') : '<div class="empty">No past events yet.</div>';
+  $('#adminUpcoming').innerHTML = next.length ? next.map(adminCardHTML).join('') : '<div class="empty">No upcoming events.</div>';
+  $('#adminPast').innerHTML = past.length ? past.map(adminCardHTML).join('') : '<div class="empty">No past events yet.</div>';
   renderEventHead();
 
   const pick = rsvpFilter();
@@ -691,7 +692,7 @@ function renderAdmin() {
     </tr>`).join('')}</tbody>` : '<tbody><tr><td><div class="empty">No bookings yet.</div></td></tr></tbody>';
 }
 
-/* 回ごとの操作。「…」の中と、詳細画面の上に同じものを出します */
+/* 回ごとの操作。詳細画面の上に出します */
 function eventActionsHTML(ev) {
   return `
     <a class="mini" href="${esc(publicEventUrl(ev.id))}" target="_blank" rel="noopener">View page</a>
@@ -699,8 +700,8 @@ function eventActionsHTML(ev) {
     <button class="mini mini--danger" type="button" data-del-ev="${esc(ev.id)}">Delete</button>`;
 }
 
-/* 来場者向けの一覧と同じ形のカードに、右上の「…」を重ねます */
-function adminCardHTML(ev, openId) {
+/* 来場者向けの一覧と同じ形のカード */
+function adminCardHTML(ev) {
   const done = isPast(ev);
   const plain = mdPlain(ev.description).replace(/\s+/g, ' ');
   const count = done ? attendedFor(ev) + ' came' : seatsFor(ev.id) + (ev.capacity ? ' / ' + ev.capacity : '') + ' booked';
@@ -718,16 +719,6 @@ function adminCardHTML(ev, openId) {
       <p>${esc(plain.length > 118 ? plain.slice(0, 118) + '…' : plain)}</p>
       <span class="ev-card__foot"><span>${esc(ev.venue)}</span><b>${esc(count)}</b></span>
     </a>
-    <details class="adm-more" data-ev="${esc(ev.id)}"${ev.id === openId ? ' open' : ''}>
-      <summary aria-label="More for ${esc(ev.title)}">•••</summary>
-      <div class="adm-more__menu">
-        <a href="${esc(eventHash(ev.id, 'edit'))}">Edit details</a>
-        <a href="${esc(eventHash(ev.id, 'bookings'))}">Bookings</a>
-        ${done ? '' : `<a href="${esc(eventHash(ev.id, 'staff'))}">Door staff</a>`}
-        <a href="${esc(eventHash(ev.id, 'media'))}">Photos &amp; reviews</a>
-        ${eventActionsHTML(ev)}
-      </div>
-    </details>
   </div>`;
 }
 
@@ -898,13 +889,6 @@ ${booked.length} booking(s) for ${heads} people will be removed from the door li
   });
 
   window.addEventListener('hashchange', applyRoute);
-  /* 「…」は、外を押すか項目を選んだら閉じます */
-  document.addEventListener('click', e => {
-    $$('.adm-more[open]').forEach(d => {
-      if (!d.contains(e.target) || e.target.closest('.adm-more__menu')) d.open = false;
-    });
-  });
-
   $('#adminStaffForm').addEventListener('submit', async e => {
     e.preventDefault();
     const email = $('#dsEmail').value.trim();

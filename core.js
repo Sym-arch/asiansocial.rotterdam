@@ -855,7 +855,7 @@ async function sendEventReminder(eventId) {
 }
 
 /** これからのイベントを会員に知らせるメール（配信停止していない人にだけ届きます）。 */
-async function sendNewsletter(eventIds, subject, intro) {
+async function sendNewsletter(eventIds, subject, intro, test) {
   await ensureSession();
   const res = await fetch('/api/newsletter', {
     method: 'POST',
@@ -863,14 +863,14 @@ async function sendNewsletter(eventIds, subject, intro) {
       'Content-Type': 'application/json',
       Authorization: 'Bearer ' + (SESSION ? SESSION.access_token : '')
     },
-    body: JSON.stringify({ eventIds, subject, intro })
+    body: JSON.stringify({ eventIds, subject, intro, test: !!test })
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (data.error === 'not_an_organiser')  throw new Error('You are not an organiser on this site.');
     if (data.error === 'sign_in_required')  throw new Error('Please sign in again.');
     if (data.error === 'not_configured')    throw new Error('Email sending is not set up yet.');
-    if (data.error === 'missing_events')    throw new Error('Pick at least one event first.');
+    if (data.error === 'missing_message')   throw new Error('Write a message first.');
     if (data.error === 'missing_subject')   throw new Error('Write a subject line first.');
     throw new Error(data.message || data.error || 'Could not send the newsletter.');
   }
