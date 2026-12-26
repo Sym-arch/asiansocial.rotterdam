@@ -2057,6 +2057,18 @@ async function loadEarlyBirdFull() {
   } catch { return null; }
 }
 
+/* 参加者の写真の一覧用の小さい版。元のファイル名の .jpg を .thumb.jpg にした場所に置きます */
+const thumbPath = p => String(p).replace(/\.jpg$/i, '.thumb.jpg');
+/* 小さい版がまだ無い写真は、元の写真を出します */
+const thumbAttr = url => `src="${esc(thumbPath(url))}" data-full="${esc(url)}"`;
+document.addEventListener('error', e => {
+  const img = e.target;
+  if (img.tagName === 'IMG' && img.dataset.full) {
+    img.src = img.dataset.full;
+    img.removeAttribute('data-full');
+  }
+}, true);
+
 /* 読み込み中の、波打つ3つの点 */
 const loadingHTML = () => '<div class="dots" role="status" aria-label="Loading"><i></i><i></i><i></i></div>';
 

@@ -99,7 +99,7 @@ function pickCollabs() {
 function collabCardHTML(ev) {
   const n = Number(ev.attendance) || 0;
   return `<a class="pt-collab" href="${esc(eventUrl(ev.id))}">
-    <span class="pt-collab__img"><img src="${esc(COLLAB_PHOTOS[ev.id])}"
+    <span class="pt-collab__img"><img ${thumbAttr(COLLAB_PHOTOS[ev.id])}
       alt="${esc('Guests at ' + ev.title + ', ' + ev.venue)}" loading="lazy"></span>
     <span class="pt-collab__venue">${esc(ev.venue)}</span>
     <b class="pt-collab__title">${esc(ev.title)}</b>

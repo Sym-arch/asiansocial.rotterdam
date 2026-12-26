@@ -223,7 +223,7 @@ function renderMedia() {
               <span>Add photos</span></label>` : ''}</div>
           ${photos.length ? `<div class="cm-admin-photos">${photos.map(p => `
             <figure>
-              <a href="${esc(p.url)}" target="_blank" rel="noopener"><img src="${esc(p.url)}" alt="" loading="lazy"></a>
+              <a href="${esc(p.url)}" target="_blank" rel="noopener"><img ${thumbAttr(p.url)} alt="" loading="lazy"></a>
               <button class="mini mini--danger" type="button" data-cm-admin-photo="${esc(p.id)}">Delete</button>
             </figure>`).join('')}</div>` : '<div class="empty">No photos yet.</div>'}
 

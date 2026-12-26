@@ -22,7 +22,7 @@ async function renderAboutReel() {
   reel.hidden = !list.length;
   if (!list.length) return;
   const one = list.map(p => `<a class="reel__item" href="${esc(eventUrl(p.event_id))}#eventCommunity" tabindex="-1">
-      <img src="${esc(p.url)}" alt="" loading="lazy" decoding="async"></a>`).join('');
+      <img ${thumbAttr(p.url)} alt="" loading="lazy" decoding="async"></a>`).join('');
   track.innerHTML = one + one;
   track.style.setProperty('--reel-dur', Math.max(30, list.length * 4) + 's');
   keepLangOnLinks(track);

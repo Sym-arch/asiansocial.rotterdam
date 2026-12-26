@@ -57,6 +57,7 @@ async function loadPhotos(eventId, limit, offset) {
 /* イベントページの写真は、最初に4枚だけ読みます。残りは「もっと見る」で読みます。
    写真が何十枚もある回で、ページを開くたびに全部読み込むと重くなるためです */
 const CM_FIRST_PHOTOS = 4;
+const CM_THUMB_MAX = 640, CM_THUMB_QUALITY = 0.75;
 
 /** 投稿できるか。21-open-reviews.sql 以降は、参加したかどうかは問わず、
     サインインしていれば誰でも書けます（DB 側の権限も合わせて広げています） */
@@ -147,6 +148,8 @@ async function uploadCommunityPhoto(eventId, file) {
   });
   if (!res.ok) throw new Error(t('cm.err.photo'));
   const url = `${base}/storage/v1/object/public/${CM_BUCKET}/${path}`;
+  /* 一覧で出す小さい版。作れなくても元の写真が出るので、投稿は続けます */
+  await uploadThumb(path, blob).catch(() => {});
   try {
     await sbInsert('event_photos', { event_id: eventId, path, url });
   } catch (err) {
@@ -156,7 +159,29 @@ async function uploadCommunityPhoto(eventId, file) {
   }
 }
 
+async function uploadThumb(path, photo) {
+  const source = new File([photo], 'photo.jpg', { type: 'image/jpeg' });
+  const small = await shrinkImage(source, CM_THUMB_MAX, CM_THUMB_QUALITY);
+  const base = CONFIG.supabase.url.replace(/\/+$/, '');
+  const res = await fetch(`${base}/storage/v1/object/${CM_BUCKET}/${thumbPath(path)}`, {
+    method: 'POST',
+    headers: {
+      apikey: CONFIG.supabase.anonKey,
+      Authorization: 'Bearer ' + sbToken(),
+      'Content-Type': 'image/jpeg',
+      'cache-control': 'max-age=31536000'
+    },
+    body: small
+  });
+  if (!res.ok) throw new Error('thumb ' + res.status);
+}
+
 async function removeStoredPhoto(path) {
+  await removeStoredFile(path);
+  await removeStoredFile(thumbPath(path)).catch(() => {});
+}
+
+async function removeStoredFile(path) {
   const base = CONFIG.supabase.url.replace(/\/+$/, '');
   await fetch(`${base}/storage/v1/object/${CM_BUCKET}/${path}`, {
     method: 'DELETE',
@@ -204,7 +229,7 @@ function photoDownloadUrl(p, ev, i) {
 
 function photoHTML(p, ev, i) {
   return `<figure class="cm-photo">
-    <a href="${esc(p.url)}" target="_blank" rel="noopener"><img src="${esc(p.url)}" alt="" loading="lazy"></a>
+    <a href="${esc(p.url)}" target="_blank" rel="noopener"><img ${thumbAttr(p.url)} alt="" loading="lazy"></a>
     <figcaption><a class="cm-photo__dl" href="${esc(photoDownloadUrl(p, ev, i))}" download
       aria-label="${esc(t('cm.download'))}" title="${esc(t('cm.download'))}">${DL_ICON}</a></figcaption>
   </figure>`;

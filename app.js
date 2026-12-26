@@ -107,11 +107,11 @@ async function renderCommunityReel() {
     const j = Math.floor(Math.random() * (i + 1));
     [pics[i], pics[j]] = [pics[j], pics[i]];
   }
-  const list = pics.slice(0, 24);
+  const list = pics.slice(0, 12);
   reel.hidden = !list.length;
   if (!list.length) return;
   const one = list.map(p => `<a class="reel__item" href="${esc(eventUrl(p.event_id))}#eventCommunity" tabindex="-1">
-      <img src="${esc(p.url)}" alt="" loading="lazy" decoding="async"></a>`).join('');
+      <img ${thumbAttr(p.url)} alt="" loading="lazy" decoding="async"></a>`).join('');
   track.innerHTML = one + one;
   /* 枚数が多いほどゆっくり。1枚あたり約4秒で、速さを一定に保ちます */
   track.style.setProperty('--reel-dur', Math.max(30, list.length * 4) + 's');
