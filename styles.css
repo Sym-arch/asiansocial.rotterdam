@@ -672,8 +672,12 @@ ul,ol{margin:0;padding:0;list-style:none}
 /* 1fr だけだと、列の幅が中身（いちばん長いイベント名）まで広がり、画面からはみ出します。
    minmax(0,1fr) で画面の幅に収め、選択欄を列いっぱいにそろえます */
 .ci__controls > *{min-width:0;width:100%;max-width:100%}
-.ci__video{width:100%;max-height:50vh;object-fit:contain;background:#111;margin-bottom:12px}
-.ci__video[hidden],.ci__modal[hidden]{display:none}
+.ci__scan{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:#000}
+.ci__video{width:min(88vw,70vh,480px);aspect-ratio:1;object-fit:cover;background:#111;border-radius:18px}
+.ci__close{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;width:48px;height:48px;
+  display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:50%;
+  background:rgba(255,255,255,.18);color:#fff;cursor:pointer}
+.ci__scan[hidden],.ci__modal[hidden]{display:none}
 .ci__search{width:100%;margin-top:14px;padding:12px;font:inherit;border:1px solid var(--rule);background:#fff}
 .ci__cam{display:flex;align-items:center;justify-content:center;height:48px;padding:0;
   border:1px solid var(--rule);border-radius:50%;background:none;color:var(--ink);cursor:pointer}

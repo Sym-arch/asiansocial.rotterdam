@@ -92,7 +92,11 @@ function pageHTML() {
       <button class="ci__cam" type="button" id="ciCam" aria-label="Start camera">${CI_ICON_CAMERA}</button>
     </div>
 
-    <video id="ciVideo" class="ci__video" playsinline muted hidden></video>
+    <!-- 読み取り中は画面全体を覆い、中央にカメラの映像だけを出します -->
+    <div class="ci__scan" id="ciScan" role="dialog" aria-modal="true" aria-label="Scanner" hidden>
+      <button class="ci__close" type="button" id="ciClose" aria-label="Close scanner">${CI_ICON_CLOSE}</button>
+      <video id="ciVideo" class="ci__video" playsinline muted></video>
+    </div>
 
     <p class="ci__count"><b id="ciIn">0</b> of <span id="ciTotal">0</span> people in</p>
 
@@ -251,22 +255,15 @@ async function scanLoop(stream) {
   }
 }
 
-function paintCamButton() {
-  const button = $('#ciCam');
-  if (!button) return;
-  button.innerHTML = CI_STREAM ? CI_ICON_CLOSE : CI_ICON_CAMERA;
-  button.setAttribute('aria-label', CI_STREAM ? 'Stop camera' : 'Start camera');
-}
-
 function stopCamera() {
   if (CI_STREAM) CI_STREAM.getTracks().forEach(tr => tr.stop());
   CI_STREAM = null;
-  if ($('#ciVideo')) $('#ciVideo').hidden = true;
-  paintCamButton();
+  if ($('#ciScan')) $('#ciScan').hidden = true;
+  document.body.style.overflow = '';
 }
 
 async function startCamera() {
-  if (CI_STREAM) { stopCamera(); return; }
+  if (CI_STREAM) return;
   try {
     CI_STREAM = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }
@@ -277,9 +274,9 @@ async function startCamera() {
   }
   const video = $('#ciVideo');
   video.srcObject = CI_STREAM;
-  video.hidden = false;
+  $('#ciScan').hidden = false;
+  document.body.style.overflow = 'hidden';
   await video.play();
-  paintCamButton();
   scanLoop(CI_STREAM);
 }
 
@@ -293,6 +290,7 @@ function wirePage() {
     hideResult(); paintList(); paintCounts(); reload();
   });
   $('#ciCam').addEventListener('click', startCamera);
+  $('#ciClose').addEventListener('click', stopCamera);
   $('#ciModal').addEventListener('click', hideResult);
   $('#ciSearch').addEventListener('input', paintList);
   $('#ciList').addEventListener('change', async e => {
@@ -364,5 +362,6 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('member:changed', () => { closeMemberModal(); boot(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && CI_EVENT) reload(); });
   $('#checkinMain').innerHTML = ciShell('<div class="empty">…</div>');
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') stopCamera(); });
   boot();
 });
