@@ -19,15 +19,14 @@ const CM_BUCKET = 'community-photos';
 /* 国旗は画像で出します。Windows は国旗の絵文字を描けず「JP」の文字になるためです。
    版を固定した CDN から読みます（2週間以上前に出た版）。 */
 const FLAG_BASE = 'https://cdn.jsdelivr.net/npm/flag-icons@7.2.3/flags/4x3/';
-/* 写真の圧縮は「見て分からない」範囲にとどめます（ダウンロードして使う人がいるため）。
-   - 長い辺は 3000px まで。スマホの原寸（4032px）から少し縮めるだけで、
-     画面でも L 判の印刷でも差は出ません。ファイルは半分ほどになります
-   - JPEG の品質は 0.92。0.9 を超えると目で見て元との差はほぼ分かりません
-   - 縮める必要がなく、元から JPEG なら作り直さずにそのまま置きます
-     （作り直すたびに少しずつ劣化するため）。作り直したほうが大きくなるときも元を使います
-   1枚 1MB 前後なので、Supabase の無料枠 1GB で 1000 枚ほど置けます */
-const CM_PHOTO_MAX = 3000;
-const CM_PHOTO_QUALITY = 0.92;
+/* 写真は配信量が利用枠に響くので軽くします。ダウンロードして使う人もいるので、
+   小さくしすぎないようにします
+   - 長い辺は 2048px まで。画面でも L 判の印刷でも困りません
+   - JPEG の品質は 0.82
+   - 2048px 以内で 500KB 以下の JPEG は、そのまま置きます
+     （作り直すたびに少しずつ劣化するため）。作り直したほうが大きくなるときも元を使います */
+const CM_PHOTO_MAX = 2048;
+const CM_PHOTO_QUALITY = 0.82;
 
 /* 参加者のアイコン：イニシャルの丸と、右下に国旗 */
 function avatarHTML(initials, nat) {
@@ -103,7 +102,7 @@ async function shrinkImage(file, max = CM_PHOTO_MAX, quality = CM_PHOTO_QUALITY)
   const isJpeg = /^image\/jpe?g$/i.test(file.type);
 
   /* 縮めなくてよい JPEG は、そのまま使います */
-  if (scale === 1 && isJpeg) return file;
+  if (scale === 1 && isJpeg && file.size <= 500 * 1024) return file;
 
   /* 一気に縮めるとギザギザやモアレが出るので、半分ずつ段階的に縮めます */
   let src = img, w = w0, h = h0;
