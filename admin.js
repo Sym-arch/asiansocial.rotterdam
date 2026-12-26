@@ -4,7 +4,7 @@
 
    以前はトップページの中のモーダルでした。別ページに分けた理由:
    - 表や入力欄を画面いっぱいに使える
-   - タブごとに URL があり、ブックマークできる（#events / #rsvps / #organisers）
+   - 画面ごとに URL があり、戻るボタンも効く（#events / #event/<id>/bookings / #email）
    - 管理画面のコードを、トップを開く全員に読ませずに済む
 
    admin.asiansocials.nl は www とは別のドメイン扱いなので、
@@ -62,57 +62,75 @@ async function gate() {
   $('#adminWho').textContent = signedInAs();
 
   await loadContent().catch(err => toast('Could not load events: ' + err.message, true));
-  fillReminderSelect();
-  renderAdmin();
-  prepAdminPanel();
+  applyRoute();
   refreshRsvps();
   loadMemberStats();
   loadCheckins().then(c => { PAST_ADMIN.checkins = c; renderAdmin(); }).catch(() => {});
-  if (currentTab() === 'organisers') refreshOrganisers();
-  if (currentTab() === 'past') refreshPastAdmin();
-  if (currentTab() === 'newsletter') renderNewsletterEvents();
-  if (currentTab() === 'insights') renderInsights();
-  if (currentTab() === 'doorstaff') refreshStaff();
 }
 
 /* ---------------------------------------------------------
-   タブ。URL の # で覚えるので、再読み込みしても同じタブに戻ります
+   画面の切り替え。URL の # で覚えるので、再読み込みや戻るボタンが効きます
+     #events / #new / #event/<id>/<edit|bookings|staff|media> / #email / #insights / #team
    --------------------------------------------------------- */
-const TABS = ['events', 'rsvps', 'past', 'newsletter', 'insights', 'organisers', 'doorstaff'];
-const currentTab = () => {
-  const h = location.hash.slice(1);
-  return TABS.includes(h) ? h : 'events';
-};
+const SUBS = ['edit', 'bookings', 'staff', 'media'];
+/* 作り替える前の URL をブックマークしていた場合の行き先 */
+const OLD_HASH = { rsvps: 'events', past: 'events', doorstaff: 'events', newsletter: 'email', organisers: 'team' };
+let ROUTE = { view: 'events', id: '', sub: 'edit' };
+let FORM_FOR = null;   /* 入力欄に読み込んである回。null はまだ何も入れていない */
 
-function showTab(name) {
-  $$('.tabs [data-tab]').forEach(x => x.classList.toggle('is-on', x.dataset.tab === name));
-  $$('.tabpane').forEach(p => p.classList.toggle('is-on', p.dataset.pane === name));
-  /* 管理者の一覧は開いたときに取りに行きます */
-  if (name === 'organisers' && isAdmin) refreshOrganisers();
-  if (name === 'past' && isAdmin) refreshPastAdmin();
-  if (name === 'newsletter' && isAdmin) renderNewsletterEvents();
-  if (name === 'insights' && isAdmin) renderInsights();
-  if (name === 'doorstaff' && isAdmin) refreshStaff();
+function parseRoute() {
+  const [a, b, c] = location.hash.slice(1).split('/');
+  if (a === 'new') return { view: 'event', id: '', sub: 'edit' };
+  if (a === 'event' && b) return { view: 'event', id: decodeURIComponent(b), sub: SUBS.includes(c) ? c : 'edit' };
+  const view = OLD_HASH[a] || a;
+  return { view: ['email', 'insights', 'team'].includes(view) ? view : 'events', id: '', sub: 'edit' };
+}
+
+const eventHash = (id, sub) => '#event/' + encodeURIComponent(id) + '/' + sub;
+
+function applyRoute() {
+  const before = JSON.stringify(ROUTE);
+  ROUTE = parseRoute();
+  let ev = ROUTE.id ? findEvent(ROUTE.id) : null;
+  if (ROUTE.id && !ev) ROUTE = { view: 'events', id: '', sub: 'edit' };
+  /* 終わった回に受付担当は要りません */
+  if (ev && isPast(ev) && ROUTE.sub === 'staff') ROUTE.sub = 'edit';
+
+  const { view, id, sub } = ROUTE;
+  $$('.adm__menu [data-menu]').forEach(x =>
+    x.classList.toggle('is-on', x.dataset.menu === (view === 'event' ? 'events' : view)));
+  $$('.tabpane').forEach(p => p.classList.toggle('is-on', p.dataset.pane === view));
+  $$('.adm__sub').forEach(p => { p.hidden = p.dataset.subpane !== sub; });
+  $('#adminEventTabs').hidden = !id;
+  $$('#adminEventTabs [data-sub]').forEach(a => {
+    a.href = eventHash(id, a.dataset.sub);
+    a.classList.toggle('is-on', a.dataset.sub === sub);
+    a.hidden = a.dataset.sub === 'staff' && !!ev && isPast(ev);
+  });
+
+  /* 同じ回の入力欄は読み直しません。書きかけが消えるためです */
+  if (view === 'event' && FORM_FOR !== id) { eventFormFill(ev); FORM_FOR = id; }
+  if (view !== 'event') FORM_FOR = null;
+  if (before !== JSON.stringify(ROUTE)) window.scrollTo(0, 0);
+
+  if (!isAdmin) return;
+  renderAdmin();
+  if (view === 'email') renderNewsletterEvents();
+  if (view === 'insights') renderInsights();
+  if (view === 'team') refreshOrganisers();
+  if (view === 'event' && id && sub === 'staff') refreshStaff();
+  if (view === 'event' && id && sub === 'media') { renderMedia(); refreshPastAdmin(); }
 }
 
 /* ---------------------------------------------------------
    Door staff（回ごとの受付担当）
    --------------------------------------------------------- */
-function fillStaffEvents() {
-  const sel = $('#dsEvent');
-  const picked = sel.value;
-  const evs = EVENTS.filter(ev => !isPast(ev)).sort(byDate);
-  sel.innerHTML = evs.map(ev => `<option value="${esc(ev.id)}">${esc(fmtDate(ev))} — ${esc(ev.title)}</option>`).join('');
-  if (evs.some(ev => ev.id === picked)) sel.value = picked;
-}
-
 async function refreshStaff() {
-  fillStaffEvents();
-  const event = $('#dsEvent').value;
+  const event = ROUTE.id;
   const box = $('#adminStaffList');
   try {
     const rows = event ? await callRpc('staff_list', { p_event: event }) : [];
-    if (event !== $('#dsEvent').value) return;
+    if (event !== ROUTE.id) return;
     $('#dsCount').textContent = rows.length;
     box.innerHTML = rows.length ? rows.map(s => `
       <div class="admin-row">
@@ -131,8 +149,8 @@ async function refreshStaff() {
 }
 
 /* ---------------------------------------------------------
-   Past events（終わった回の管理）
-   回ごとに、予約した人数・受付でチェックインした人数・実際に来た人数・
+   写真・感想と来場人数（回ごと）
+   予約した人数・受付でチェックインした人数・実際に来た人数・
    写真・感想をまとめて扱います。来た人数は、あとで分析に使うために残します。
 
    - 予約した人数 … rsvps の人数の合計
@@ -161,8 +179,6 @@ const attendedFor = ev => (ev.attendance ?? null) !== null
   : (PAST_ADMIN.checkins[ev.id] || 0);
 
 async function refreshPastAdmin() {
-  const box = $('#pastAdmin');
-  if (!box) return;
   const [cm, checkins] = await Promise.all([
     Promise.all([loadPhotos(null, 500), loadReviews(null, 500)])
       .then(([photos, reviews]) => ({ photos, reviews, cmReady: true }))
@@ -170,39 +186,24 @@ async function refreshPastAdmin() {
     loadCheckins().catch(() => ({}))
   ]);
   PAST_ADMIN = Object.assign({}, cm, { checkins });
-  renderPastAdmin();
+  renderMedia();
 }
 
-function renderPastAdmin() {
-  const box = $('#pastAdmin');
-  const list = EVENTS.filter(isPast).sort(byDate).reverse();
-  if (!list.length) { box.innerHTML = '<div class="empty">No past events yet.</div>'; return; }
-  const open = new Set($$('#pastAdmin details[open]').map(d => d.dataset.ev));
+function renderMedia() {
+  const box = $('#eventMedia');
+  const ev = ROUTE.view === 'event' && findEvent(ROUTE.id);
+  if (!box || !ev) return;
+  const photos  = PAST_ADMIN.photos.filter(p => p.event_id === ev.id);
+  const reviews = PAST_ADMIN.reviews.filter(r => r.event_id === ev.id);
+  const booked  = seatsFor(ev.id);
+  const checked = PAST_ADMIN.checkins[ev.id] || 0;
+  const manual  = ev.attendance ?? '';
+  const rate    = booked ? Math.round(attendedFor(ev) / booked * 100) + '%' : '—';
 
   box.innerHTML = (PAST_ADMIN.cmReady ? '' :
       '<div class="notice">Photos and reviews are not set up yet — run supabase/19-community-posts.sql.</div>') +
-    list.map(ev => {
-      const photos  = PAST_ADMIN.photos.filter(p => p.event_id === ev.id);
-      const reviews = PAST_ADMIN.reviews.filter(r => r.event_id === ev.id);
-      const booked  = seatsFor(ev.id);
-      const checked = PAST_ADMIN.checkins[ev.id] || 0;
-      const manual  = ev.attendance ?? '';
-      const came    = attendedFor(ev);
-      const rate    = booked ? Math.round(came / booked * 100) + '%' : '—';
-      return `
-      <details class="pe" data-ev="${esc(ev.id)}"${open.has(ev.id) ? ' open' : ''}>
-        <summary class="pe__sum">
-          <span class="pe__title"><b>${esc(ev.title)}</b>
-            <span>${esc(fmtDate(ev, { day: 'numeric', month: 'short', year: 'numeric' }))} · ${esc(ev.venue)}</span></span>
-          <span class="pe__nums">
-            <span><b>${booked}</b> booked</span>
-            <span><b>${came}</b> came</span>
-            <span><b>${photos.length}</b> ${photos.length === 1 ? 'photo' : 'photos'}</span>
-            <span><b>${reviews.length}</b> ${reviews.length === 1 ? 'review' : 'reviews'}</span>
-          </span>
-        </summary>
-
-        <div class="pe__body">
+    /* 来場の数字は、終わった回にだけ出します */
+    (!isPast(ev) ? '' : `
           <div class="pe__stats">
             <div><b>${booked}</b><span>Seats booked</span></div>
             <div><b>${checked}</b><span>Checked in at the door</span></div>
@@ -214,8 +215,7 @@ function renderPastAdmin() {
                    value="${esc(manual)}" placeholder="${checked}">
             <button class="mini" type="button" data-save-att="${esc(ev.id)}">Save</button>
             <small>Leave empty to use the door check-ins (${checked}).</small>
-          </div>
-
+          </div>`) + `
           <div class="admin-head"><h4>Photos</h4>
             ${PAST_ADMIN.cmReady ? `<label class="btn btn--brand btn--sm pe__add">
               <input type="file" accept="image/*" multiple hidden data-add-photos="${esc(ev.id)}">
@@ -236,13 +236,10 @@ function renderPastAdmin() {
               <div class="admin-row__act">
                 <button class="mini mini--danger" type="button" data-cm-admin-review="${esc(r.id)}">Delete</button>
               </div>
-            </div>`).join('')}</div>` : '<div class="empty">No reviews yet.</div>'}
-        </div>
-      </details>`;
-    }).join('');
+            </div>`).join('')}</div>` : '<div class="empty">No reviews yet.</div>'}`;
 
   /* 写真を選んだら、その場で縮めて順に送ります */
-  $$('#pastAdmin [data-add-photos]').forEach(input => input.addEventListener('change', async () => {
+  $$('#eventMedia [data-add-photos]').forEach(input => input.addEventListener('change', async () => {
     const files = [...input.files];
     const eventId = input.dataset.addPhotos;
     input.value = '';
@@ -339,26 +336,8 @@ async function refreshRsvps() {
   }
 }
 
-/* 選び直したイベントは、作り直しても保ちます。
-   イベントを保存するたびに先頭へ戻ると、名簿を見ている途中で飛ばされます。 */
-function fillReminderSelect() {
-  const rem = $('#rsvpEvent');
-  if (!rem) return;
-  const keep = rem.value;
-  rem.innerHTML = '<option value="">All events</option>' +
-    EVENTS.slice().sort(byDate).reverse()
-      .map(e => `<option value="${esc(e.id)}">${esc(fmtDate(e, { day: 'numeric', month: 'short' }))} — ${esc(e.title)}</option>`).join('');
-  if (keep && EVENTS.some(e => e.id === keep)) { rem.value = keep; return; }
-
-  /* 初めて開いたときは、次の回を選んでおきます。
-     「すべて」のままだと、上の数字が累計になり、いまの回に何人来るのか
-     読み取れません。知りたいのはたいてい直近の1回です。 */
-  const next = upcoming()[0] || EVENTS.slice().sort(byDate).reverse()[0];
-  if (next) rem.value = next.id;
-}
-
-/** 表とリマインダーが見ているイベント。空文字は「すべて」です。 */
-const rsvpFilter = () => (($('#rsvpEvent') || {}).value || '');
+/** 予約の表とリマインダーが見ているイベント（開いている回） */
+const rsvpFilter = () => ROUTE.id;
 
 /* ---------------------------------------------------------
    上の数字（全体）
@@ -681,44 +660,89 @@ function renderAdmin() {
 
   renderKpi();
 
-  $('#aeCount').textContent = EVENTS.length;
-  const evs = EVENTS.slice().sort(byDate).reverse();
-  $('#adminEventList').innerHTML = evs.length ? evs.map(ev => `
-    <div class="admin-row">
-      <div class="admin-row__main">
-        <strong>${esc(ev.title)}
-          ${isPast(ev) ? '<span class="pill">past</span>' : ''}
-          ${!isPast(ev) && ev.registrationClosed ? '<span class="pill">registration closed</span>' : ''}</strong>
-        <span>${esc(fmtDate(ev))} · ${esc(fmtTime(ev))} · ${esc(ev.venue)}</span>
-        <span class="admin-row__nums">${ADMIN_RSVPS.filter(r => r.eventId === ev.id).length} bookings · ${seatsFor(ev.id)} seats${ev.capacity ? ' / ' + ev.capacity : ''}${isPast(ev) ? ' · ' + attendedFor(ev) + ' came' : ''}</span>
-      </div>
-      <div class="admin-row__act">
-        <a class="mini" href="${esc(publicEventUrl(ev.id))}" target="_blank" rel="noopener">View page</a>
-        ${isPast(ev) ? '' : `<button class="mini" type="button" data-toggle-closed="${esc(ev.id)}">${ev.registrationClosed ? 'Reopen registration' : 'Close registration'}</button>`}
-        <button class="mini" type="button" data-edit-ev="${esc(ev.id)}">Edit</button>
-        <button class="mini mini--danger" type="button" data-del-ev="${esc(ev.id)}">Delete</button>
-      </div>
-    </div>`).join('') : '<div class="empty">No events yet.</div>';
+  const next = upcoming();
+  const past = EVENTS.filter(isPast).sort(byDate).reverse();
+  $('#aeCount').textContent = next.length;
+  $('#apCount').textContent = past.length;
+  /* 開いたままの「…」は、描き直しても閉じないようにします */
+  const open = ($('.adm-card details[open]') || {}).dataset;
+  const openId = open ? open.ev : '';
+  $('#adminUpcoming').innerHTML = next.length ? next.map(ev => adminCardHTML(ev, openId)).join('') : '<div class="empty">No upcoming events.</div>';
+  $('#adminPast').innerHTML = past.length ? past.map(ev => adminCardHTML(ev, openId)).join('') : '<div class="empty">No past events yet.</div>';
+  renderEventHead();
 
   const pick = rsvpFilter();
-  const rs = pick ? ADMIN_RSVPS.filter(r => r.eventId === pick) : ADMIN_RSVPS.slice();
+  const rs = ADMIN_RSVPS.filter(r => r.eventId === pick);
   const cnt = $('#rsvpCount');
   if (cnt) {
     const heads = rs.reduce((n, r) => n + (Number(r.guests) || 1), 0);
     cnt.textContent = rs.length
-      ? rs.length + (pick ? '' : ' total') + ' · ' + heads + (heads > 1 ? ' people' : ' person')
+      ? rs.length + ' · ' + heads + (heads > 1 ? ' people' : ' person')
       : 'none';
   }
   $('#rsvpTable').innerHTML = rs.length ? `
-    <thead><tr><th>Received</th>${pick ? '' : '<th>Event</th>'}<th>Name</th><th>Email</th><th>Pax</th><th></th></tr></thead>
+    <thead><tr><th>Received</th><th>Name</th><th>Email</th><th>Pax</th><th></th></tr></thead>
     <tbody>${rs.map(r => `<tr>
       <td>${esc(new Date(r.createdAt).toLocaleDateString('en-GB'))}</td>
-      ${pick ? '' : `<td>${esc(r.eventTitle)}<br><span class="pill">${esc(r.eventDate)}</span></td>`}
       <td>${esc(r.name)}</td>
       <td><a href="mailto:${esc(r.email)}">${esc(r.email)}</a></td>
       <td>${esc(r.guests)}</td>
       <td><button class="mini mini--danger" type="button" data-del-rsvp="${esc(r.id)}">✕</button></td>
-    </tr>`).join('')}</tbody>` : '<tbody><tr><td><div class="empty">No RSVPs yet.</div></td></tr></tbody>';
+    </tr>`).join('')}</tbody>` : '<tbody><tr><td><div class="empty">No bookings yet.</div></td></tr></tbody>';
+}
+
+/* 回ごとの操作。「…」の中と、詳細画面の上に同じものを出します */
+function eventActionsHTML(ev) {
+  return `
+    <a class="mini" href="${esc(publicEventUrl(ev.id))}" target="_blank" rel="noopener">View page</a>
+    ${isPast(ev) ? '' : `<button class="mini" type="button" data-toggle-closed="${esc(ev.id)}">${ev.registrationClosed ? 'Reopen registration' : 'Close registration'}</button>`}
+    <button class="mini mini--danger" type="button" data-del-ev="${esc(ev.id)}">Delete</button>`;
+}
+
+/* 来場者向けの一覧と同じ形のカードに、右上の「…」を重ねます */
+function adminCardHTML(ev, openId) {
+  const done = isPast(ev);
+  const plain = mdPlain(ev.description).replace(/\s+/g, ' ');
+  const count = done ? attendedFor(ev) + ' came' : seatsFor(ev.id) + (ev.capacity ? ' / ' + ev.capacity : '') + ' booked';
+  return `<div class="adm-card">
+    <a class="ev-card" href="${esc(eventHash(ev.id, 'edit'))}">
+      <span class="ev-card__img">
+        ${ev.image ? `<img src="${esc(ev.image)}" alt="" loading="lazy">` : ''}
+        ${!done && ev.registrationClosed ? '<span class="ev-card__tag">Closed</span>' : ''}
+      </span>
+      <span class="ev-card__date">
+        <span>${esc(fmtDate(ev, { weekday: 'short', day: 'numeric', month: 'short' }))}</span>
+        <span>${esc(ev.start)}</span>
+      </span>
+      <h3>${esc(ev.title)}</h3>
+      <p>${esc(plain.length > 118 ? plain.slice(0, 118) + '…' : plain)}</p>
+      <span class="ev-card__foot"><span>${esc(ev.venue)}</span><b>${esc(count)}</b></span>
+    </a>
+    <details class="adm-more" data-ev="${esc(ev.id)}"${ev.id === openId ? ' open' : ''}>
+      <summary aria-label="More for ${esc(ev.title)}">•••</summary>
+      <div class="adm-more__menu">
+        <a href="${esc(eventHash(ev.id, 'edit'))}">Edit details</a>
+        <a href="${esc(eventHash(ev.id, 'bookings'))}">Bookings</a>
+        ${done ? '' : `<a href="${esc(eventHash(ev.id, 'staff'))}">Door staff</a>`}
+        <a href="${esc(eventHash(ev.id, 'media'))}">Photos &amp; reviews</a>
+        ${eventActionsHTML(ev)}
+      </div>
+    </details>
+  </div>`;
+}
+
+function renderEventHead() {
+  const box = $('#adminEventHead');
+  const ev = ROUTE.view === 'event' && ROUTE.id && findEvent(ROUTE.id);
+  if (!ev) { box.innerHTML = ROUTE.view === 'event' ? '<h2>New event</h2>' : ''; return; }
+  box.innerHTML = `
+    ${ev.image ? `<img src="${esc(ev.image)}" alt="">` : ''}
+    <div>
+      <h2>${esc(ev.title)}</h2>
+      <p>${esc(fmtDate(ev))} · ${esc(fmtTime(ev))} · ${esc(ev.venue)}</p>
+      <p><b>${ADMIN_RSVPS.filter(r => r.eventId === ev.id).length} bookings · ${seatsFor(ev.id)} seats${ev.capacity ? ' / ' + ev.capacity : ''}</b></p>
+      <div class="admin-row__act">${eventActionsHTML(ev)}</div>
+    </div>`;
 }
 
 /* イベントページは www 側にあります。admin.asiansocials.nl の上で
@@ -757,17 +781,8 @@ function eventFormFill(ev) {
   $('#aeImgState').textContent = ev && ev.image
     ? 'A photo is attached. Pick a new file to replace it.'
     : (supabaseReady() ? 'Uploaded to your Supabase bucket.' : 'Kept in this browser until Supabase is configured.');
-  $('#adminEventFormTitle').textContent = ev ? 'Edit event' : 'Add a new event';
   $('#aeSubmit').textContent = ev ? 'Save changes' : 'Publish event';
-  /* たたんであっても、編集を押したら開きます */
-  const fold = $('#aeFold');
-  if (fold && ev) fold.open = true;
-}
-
-/* 新しい回の入力フォームは、いつもたたんで開きます（一覧が先に見えるように） */
-function prepAdminPanel() {
-  const fold = $('#aeFold');
-  if (fold && !$('#aeId').value) fold.open = false;
+  $('#adminEventReset').textContent = ev ? 'Undo changes' : 'Clear form';
 }
 
 function toCsv(rows) {
@@ -782,8 +797,7 @@ function toCsv(rows) {
    --------------------------------------------------------- */
 document.addEventListener('DOMContentLoaded', () => {
   initShell();
-  eventFormFill(null);
-  showTab(currentTab());
+  applyRoute();
   wireNewsletter();
 
   /* 「View site」は www へ。ローカルでは同じフォルダのトップへ */
@@ -792,7 +806,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /* Click delegation */
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-admin-out],[data-edit-ev],[data-del-ev],[data-toggle-closed],[data-del-rsvp],[data-del-org],[data-del-staff],[data-cm-admin-review],[data-cm-admin-photo],[data-save-att]');
+    const t = e.target.closest('[data-admin-out],[data-del-ev],[data-toggle-closed],[data-del-rsvp],[data-del-org],[data-del-staff],[data-cm-admin-review],[data-cm-admin-photo],[data-save-att]');
     if (!t) return;
 
     if (t.dataset.toggleClosed) {
@@ -809,7 +823,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (t.dataset.saveAtt) {
       const input = document.getElementById('att-' + t.dataset.saveAtt);
       saveAttendance(t.dataset.saveAtt, input ? input.value : '')
-        .then(() => { toast('Attendance saved.'); renderPastAdmin(); renderAdmin(); })
+        .then(() => { toast('Attendance saved.'); renderMedia(); renderAdmin(); })
         .catch(err => toast(err.message, true));
       return;
     }
@@ -834,11 +848,6 @@ document.addEventListener('DOMContentLoaded', () => {
       showGate('signin');
       return;
     }
-    if (t.dataset.editEv) {
-      eventFormFill(EVENTS.find(x => x.id === t.dataset.editEv));
-      $('#adminEventForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
-      return;
-    }
     if (t.dataset.delEv) {
       /* 削除は予約にも波及します。何人ぶんが消えるのかを先に見せます */
       const ev = findEvent(t.dataset.delEv);
@@ -853,7 +862,8 @@ ${booked.length} booking(s) for ${heads} people will be removed from the door li
       const gone = t.dataset.delEv;
       EVENTS = EVENTS.filter(x => x.id !== gone);
       ADMIN_RSVPS = ADMIN_RSVPS.filter(r => r.eventId !== gone);
-      saveEvents(); fillReminderSelect(); renderAdmin();
+      saveEvents(); renderAdmin();
+      if (ROUTE.id === gone) location.hash = '#events';
       dropEvent(gone)
         .then(() => refreshRsvps())
         .catch(err => toast(err.message, true));
@@ -872,7 +882,7 @@ ${booked.length} booking(s) for ${heads} people will be removed from the door li
     }
     if (t.dataset.delStaff) {
       if (!confirm('Remove this person from the door team for this event?')) return;
-      callRpc('staff_remove', { p_event: $('#dsEvent').value, p_user: t.dataset.delStaff })
+      callRpc('staff_remove', { p_event: ROUTE.id, p_user: t.dataset.delStaff })
         .then(refreshStaff)
         .catch(err => toast(err.message, true));
       return;
@@ -887,19 +897,19 @@ ${booked.length} booking(s) for ${heads} people will be removed from the door li
     }
   });
 
-  /* Tabs */
-  $$('.tabs [data-tab]').forEach(b => b.addEventListener('click', () => {
-    history.replaceState(null, '', '#' + b.dataset.tab);
-    showTab(b.dataset.tab);
-  }));
-  window.addEventListener('hashchange', () => showTab(currentTab()));
+  window.addEventListener('hashchange', applyRoute);
+  /* 「…」は、外を押すか項目を選んだら閉じます */
+  document.addEventListener('click', e => {
+    $$('.adm-more[open]').forEach(d => {
+      if (!d.contains(e.target) || e.target.closest('.adm-more__menu')) d.open = false;
+    });
+  });
 
-  $('#dsEvent').addEventListener('change', refreshStaff);
   $('#adminStaffForm').addEventListener('submit', async e => {
     e.preventDefault();
     const email = $('#dsEmail').value.trim();
-    const eventId = $('#dsEvent').value;
-    if (!eventId) return toast('There is no upcoming event.', true);
+    const eventId = ROUTE.id;
+    if (!eventId) return toast('Open an event first.', true);
     if (!isEmail(email)) return toast('Enter a valid email address.', true);
 
     const btn = $('#dsSubmit'), label = btn.textContent;
@@ -936,7 +946,7 @@ ${booked.length} booking(s) for ${heads} people will be removed from the door li
   });
 
   /* Event form */
-  $('#adminEventReset').addEventListener('click', () => eventFormFill(null));
+  $('#adminEventReset').addEventListener('click', () => eventFormFill(findEvent(ROUTE.id) || null));
   $('#aeMemberOn').addEventListener('change', syncPriceOptions);
   $('#aeEarlyOn').addEventListener('change', syncPriceOptions);
   $('#adminEventForm').addEventListener('submit', async e => {
@@ -999,7 +1009,9 @@ ${booked.length} booking(s) for ${heads} people will be removed from the door li
     btn.disabled = false; btn.textContent = label;
 
     if (existing) Object.assign(existing, rec); else EVENTS.push(rec);
-    saveEvents(); eventFormFill(null); fillReminderSelect(); renderAdmin();
+    saveEvents();
+    FORM_FOR = null;
+    if (existing) applyRoute(); else location.hash = '#events';
     toast(existing ? 'Event updated' : 'Event published');
     /* 新しいページや日付の変更に、Google が早く気づくように */
     notifyGoogle();
@@ -1043,18 +1055,14 @@ They receive it straight away.`;
     catch { prompt('Copy the addresses:', emails); }
   });
 
-  /* 表を絞ったら CSV も同じ範囲にします。見えているものと出るものが違うと
-     気づかないまま配ってしまいます */
-  $('#rsvpEvent').addEventListener('change', renderAdmin);
-
-
-  $('#exportRsvp').addEventListener('click', () => {
-    const ev   = findEvent(rsvpFilter());
+  const exportCsv = ev => {
     const rows = ev ? ADMIN_RSVPS.filter(r => r.eventId === ev.id) : ADMIN_RSVPS;
     if (!rows.length) return toast('Nothing to export.', true);
     const slug = ev ? '-' + String(ev.title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) : '';
     download('asr-rsvps' + slug + '.csv', toCsv(rows), 'text/csv;charset=utf-8');
-  });
+  };
+  $('#exportRsvp').addEventListener('click', () => { const ev = findEvent(rsvpFilter()); if (ev) exportCsv(ev); });
+  $('#exportAll').addEventListener('click', () => exportCsv(null));
 
   /* サインイン・サインアウトのたびに出し分け直します */
   document.addEventListener('member:changed', gate);

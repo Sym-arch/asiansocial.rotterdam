@@ -709,7 +709,7 @@ body.door-page{
 }
 .door-page .ci{min-height:calc(100vh - var(--header-h))}
 .door-page .ci select,.door-page .ci__search{background:var(--paper-2);color:var(--ink);border-color:var(--rule)}
-.door-page .toast:not(.is-on){visibility:hidden}
+.admin-body .toast:not(.is-on){visibility:hidden}
 
 /* ---------- ticket ----------
    当日、屋外の暗がりでスマホを見せる画面。
@@ -1625,4 +1625,54 @@ button.acct-ticket[disabled]{opacity:.5;cursor:default}
 .ins-stat__note{margin-top:10px;font-size:.82rem;color:var(--muted)}
 @media (max-width:760px){
   .ins-card--wide .ins-chart{height:240px}
+}
+
+/* ---------- 管理画面：左のメニューとイベントのカード ---------- */
+.adm{display:grid;grid-template-columns:180px minmax(0,1fr);gap:clamp(24px,4vw,48px);align-items:start}
+.adm__menu{position:sticky;top:calc(var(--header-h) + 20px);display:flex;flex-direction:column;gap:4px}
+.adm__menu a{padding:11px 14px;border-radius:10px;text-decoration:none;color:var(--muted);font-weight:600}
+.adm__menu a.is-on{background:var(--paper-2);color:var(--ink)}
+.adm__main{min-width:0}
+.adm__bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.adm__bar h2{font-size:1.3rem;font-weight:500}
+.adm__bar--past{margin-top:48px;padding-top:28px;border-top:2px solid var(--ink)}
+.adm .ev-grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.adm-card{position:relative;min-width:0}
+.adm-card .ev-card{height:100%}
+.adm-card .ev-card__foot b{white-space:nowrap}
+.adm-more{position:absolute;top:8px;right:8px}
+.adm-more summary{list-style:none;cursor:pointer;width:38px;height:38px;border-radius:50%;display:flex;
+  align-items:center;justify-content:center;background:rgba(14,11,20,.72);color:#fff;font-weight:700;letter-spacing:.04em}
+.adm-more summary::-webkit-details-marker{display:none}
+.adm-more__menu{position:absolute;top:44px;right:0;z-index:20;width:200px;display:flex;flex-direction:column;
+  padding:6px;border-radius:12px;background:var(--paper);border:1px solid var(--rule);box-shadow:0 14px 34px rgba(0,0,0,.2)}
+.adm-more__menu > a,.adm-more__menu > button{display:block;width:100%;padding:10px 12px;border:0;border-radius:8px;
+  background:none;text-align:left;text-decoration:none;color:var(--ink);font:inherit;font-size:.86rem;cursor:pointer}
+.adm-more__menu > a:hover,.adm-more__menu > button:hover{background:var(--paper-2);color:var(--ink)}
+.adm-more__menu > button.mini--danger{color:var(--brand-text)}
+.adm__back{display:inline-block;margin-bottom:18px;color:var(--muted);text-decoration:none;font-weight:600;font-size:.86rem}
+.adm__ev{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start;margin-bottom:22px}
+.adm__ev img{width:180px;aspect-ratio:4/5;object-fit:cover}
+.adm__ev > div{flex:1;min-width:220px}
+.adm__ev h2{font-size:1.4rem;font-weight:500;line-height:1.3;margin-bottom:6px}
+.adm__ev p{font-size:.86rem;color:var(--muted);margin-bottom:4px}
+.adm__ev .admin-row__act{margin-top:12px}
+.tabs a{text-decoration:none;color:var(--muted);font-weight:600;font-size:.86rem;padding:0 0 10px;border-bottom:2px solid transparent}
+.tabs a.is-on{color:var(--ink);border-bottom-color:var(--brand)}
+.adm__sub[hidden],.tabs[hidden],.tabs a[hidden]{display:none}
+@media (max-width:860px){
+  .adm{grid-template-columns:minmax(0,1fr);gap:20px}
+  .adm__menu{position:static;flex-direction:row;gap:6px}
+  .adm__menu a{flex:1;text-align:center;padding:10px 4px;font-size:.86rem}
+  .adm .ev-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px 12px}
+  .adm .ev-card p{display:none}
+  .adm .ev-card h3{font-size:.95rem}
+  .adm__ev{flex-wrap:nowrap;gap:12px}
+  .adm__ev img{width:84px;flex:none}
+  .adm__ev > div{min-width:0}
+  .adm__ev h2{font-size:1.05rem}
+  #adminEventTabs{gap:16px}
+  #adminEventTabs a{font-size:.8rem}
+  /* 左の列のカードだと画面の外にはみ出すので、下から出します */
+  .adm-more__menu{position:fixed;top:auto;left:12px;right:12px;bottom:12px;width:auto;z-index:80}
 }

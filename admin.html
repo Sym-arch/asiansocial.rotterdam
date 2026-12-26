@@ -46,27 +46,40 @@
       </div>
 
 
-        <div class="kpi-row" id="adminKpi"></div>
+      <div class="adm">
+        <nav class="adm__menu" aria-label="Admin sections">
+          <a href="#events" data-menu="events">Events</a>
+          <a href="#email" data-menu="email">Email</a>
+          <a href="#insights" data-menu="insights">Insights</a>
+          <a href="#team" data-menu="team">Team</a>
+        </nav>
 
-        <div class="tabs" role="tablist">
-          <button type="button" class="is-on" data-tab="events">Events</button>
-          <button type="button" data-tab="rsvps">RSVPs</button>
-          <button type="button" data-tab="past">Past events</button>
-          <button type="button" data-tab="newsletter">Newsletter</button>
-          <button type="button" data-tab="insights">Insights</button>
-          <button type="button" data-tab="organisers">Organisers</button>
-          <button type="button" data-tab="doorstaff">Door staff</button>
-        </div>
+        <div class="adm__main">
+        <!-- EVENTS：これからの回と終わった回を分けて、サムネイルで並べます -->
+        <section class="tabpane" data-pane="events">
+          <div class="kpi-row" id="adminKpi"></div>
+          <div class="adm__bar">
+            <h2>Upcoming <span class="pill" id="aeCount">0</span></h2>
+            <a class="btn btn--brand btn--sm" href="#new">+ New event</a>
+          </div>
+          <div class="ev-grid" id="adminUpcoming"></div>
+          <div class="adm__bar adm__bar--past"><h2>Past <span class="pill" id="apCount">0</span></h2></div>
+          <div class="ev-grid" id="adminPast"></div>
+          <div class="form-actions"><button class="mini" type="button" id="exportAll">Export all bookings (CSV)</button></div>
+        </section>
 
-        <!-- EVENTS TAB -->
-        <section class="tabpane is-on" data-pane="events">
-          <!-- いつもはたたんでおきます。長い入力欄が先頭にあると、
-               下の一覧までたどり着けません。編集を押すと自動で開きます -->
-          <details class="fold" id="aeFold">
-            <summary class="fold__sum">
-              <span class="fold__title" id="adminEventFormTitle">Add a new event</span>
-              <span class="fold__mark" aria-hidden="true"></span>
-            </summary>
+        <!-- 1つの回：内容・予約・受付担当・写真とレビュー -->
+        <section class="tabpane" data-pane="event">
+          <a class="adm__back" href="#events">← All events</a>
+          <div class="adm__ev" id="adminEventHead"></div>
+          <nav class="tabs" id="adminEventTabs" aria-label="Event sections">
+            <a data-sub="edit">Details</a>
+            <a data-sub="bookings">Bookings</a>
+            <a data-sub="staff">Door staff</a>
+            <a data-sub="media">Photos &amp; reviews</a>
+          </nav>
+
+          <div class="adm__sub" data-subpane="edit">
           <form class="admin-form" id="adminEventForm">
             <input type="hidden" id="aeId">
             <div class="form-grid">
@@ -154,24 +167,49 @@
               <button class="mini" type="button" id="adminEventReset">Clear form</button>
             </div>
           </form>
-          </details>
-
-          <div class="admin-head">
-            <h4>Published events</h4>
-            <div class="admin-row__act">
-              <span class="pill" id="aeCount">0</span>
-            </div>
           </div>
-          <div class="admin-list" id="adminEventList"></div>
+
+          <div class="adm__sub" data-subpane="bookings">
+            <div class="admin-head" style="margin-top:0">
+              <h4>Bookings <span id="rsvpCount" class="pill"></span></h4>
+              <div class="admin-tools">
+                <button class="mini" type="button" id="sendReminder">Send reminder</button>
+                <button class="mini" type="button" id="copyEmails">Copy emails</button>
+                <button class="mini" type="button" id="exportRsvp">Export CSV</button>
+                <a class="btn btn--brand btn--sm" href="checkin.html" target="_blank" rel="noopener">Door check-in</a>
+              </div>
+            </div>
+            <div class="table-scroll"><table class="inbox-table" id="rsvpTable"></table></div>
+          </div>
+
+          <div class="adm__sub" data-subpane="staff">
+            <div class="notice">
+              Door staff can only scan tickets for this event. They see names and
+              party size, never email addresses. Check-in opens the day before the event and closes after it.
+            </div>
+          <form class="admin-form" id="adminStaffForm">
+            <div class="form-grid">
+              <div class="field">
+                <label for="dsEmail">Staff email <span class="req">*</span></label>
+                <input id="dsEmail" type="email" required placeholder="name@example.com">
+              </div>
+            </div>
+            <div class="form-actions">
+              <button class="btn" type="submit" id="dsSubmit">Add and email them</button>
+            </div>
+          </form>
+
+          <div class="admin-head"><h4>Door team for this event</h4><span class="pill" id="dsCount">0</span></div>
+            <div class="admin-list" id="adminStaffList"></div>
+          </div>
+
+          <div class="adm__sub" data-subpane="media">
+            <div id="eventMedia"></div>
+          </div>
         </section>
 
-        <!-- PAST EVENTS TAB: 終わった回ごとに、予約数・実際に来た人数・写真・感想を管理します -->
-        <section class="tabpane" data-pane="past">
-          <div class="pe-list" id="pastAdmin"></div>
-        </section>
-
-        <!-- NEWSLETTER TAB: 会員への案内メール（配信停止していない人にだけ届きます） -->
-        <section class="tabpane" data-pane="newsletter">
+        <!-- EMAIL：会員への案内メール（配信停止していない人にだけ届きます） -->
+        <section class="tabpane" data-pane="email">
           <div class="admin-head" style="margin-top:0"><h4>Pick the events to feature</h4></div>
           <div class="nl-events" id="nlEvents"></div>
 
@@ -191,13 +229,12 @@
           </div>
         </section>
 
-        <!-- INSIGHTS TAB: 予約・会員データからの簡単なグラフ -->
         <section class="tabpane" data-pane="insights">
           <div id="insightsBody"><div class="empty">Loading…</div></div>
         </section>
 
-        <!-- ORGANISERS TAB -->
-        <section class="tabpane" data-pane="organisers">
+        <!-- TEAM：運営メンバー -->
+        <section class="tabpane" data-pane="team">
           <form class="admin-form" id="adminOrgForm">
             <div class="admin-head" style="margin-top:0">
               <h4>Invite an organiser</h4>
@@ -220,58 +257,8 @@
           <div class="admin-head"><h4>Organisers</h4><span class="pill" id="aoCount">0</span></div>
           <div class="admin-list" id="adminOrgList"></div>
         </section>
-
-        <!-- DOOR STAFF TAB: 回ごとの受付担当 -->
-        <section class="tabpane" data-pane="doorstaff">
-          <div class="notice">
-            Door staff can only scan tickets for the event you pick here. They see names and
-            party size, never email addresses. Check-in opens the day before the event and closes after it.
-          </div>
-          <form class="admin-form" id="adminStaffForm">
-            <div class="form-grid">
-              <div class="field">
-                <label for="dsEvent">Event <span class="req">*</span></label>
-                <select id="dsEvent" required></select>
-              </div>
-              <div class="field">
-                <label for="dsEmail">Staff email <span class="req">*</span></label>
-                <input id="dsEmail" type="email" required placeholder="name@example.com">
-              </div>
-            </div>
-            <div class="form-actions">
-              <button class="btn" type="submit" id="dsSubmit">Add and email them</button>
-            </div>
-          </form>
-
-          <div class="admin-head"><h4>Door team for this event</h4><span class="pill" id="dsCount">0</span></div>
-          <div class="admin-list" id="adminStaffList"></div>
-        </section>
-
-        <!-- RSVPS TAB -->
-        <section class="tabpane" data-pane="rsvps">
-          <div class="notice">
-            The event picker below sets everything on this tab — the numbers at the top,
-            the list, and who gets emailed. It starts on the next event.
-            <b>Send reminder</b> emails everyone who booked that event, with an
-            <b>Add to Google Calendar</b> button — it goes out immediately, so you are
-            asked to confirm first.
-          </div>
-
-          <div class="admin-head" style="margin-top:0">
-            <h4>RSVPs <span id="rsvpCount" class="pill"></span></h4>
-            <div class="admin-tools">
-              <!-- このセレクトは表の絞り込みも兼ねます。表と送信先が食い違うと事故になるので、
-                   選ぶ場所は1つにしてあります -->
-              <select id="rsvpEvent" class="admin-select" aria-label="Filter by event"></select>
-              <button class="mini" type="button" id="sendReminder">Send reminder</button>
-              <button class="mini" type="button" id="copyEmails">Copy emails</button>
-              <button class="mini" type="button" id="exportRsvp">Export CSV</button>
-              <!-- 当日の受付。別ページなので、ここから辿れないと見つけられません -->
-              <a class="btn btn--brand btn--sm" href="checkin.html" target="_blank" rel="noopener">Door check-in</a>
-            </div>
-          </div>
-          <div class="table-scroll"><table class="inbox-table" id="rsvpTable"></table></div>
-        </section>
+        </div>
+      </div>
     </div>
   </div>
 </main>
