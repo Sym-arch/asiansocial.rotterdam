@@ -6,6 +6,10 @@
 let ADS = [];
 let AD_EDIT = null;   /* 編集中の広告。新規のときは null */
 
+const AD_MAX_KB = 500;
+const adTooBig = file => Boolean(file) && file.size > AD_MAX_KB * 1024;
+const adTooBigText = file => 'This image is ' + Math.ceil(file.size / 1024) + ' KB. The limit is ' + AD_MAX_KB + ' KB.';
+
 const AD_SIZE = {
   banner: 'Recommended 1200 × 300 px (4:1).',
   popup:  'Recommended 1080 × 1080 px (square) or 1080 × 1350 px.'
@@ -91,7 +95,7 @@ function adFormOpen(ad) {
 }
 
 function adHint() {
-  $('#adImageHint').textContent = AD_SIZE[$('#adSlot').value] +
+  $('#adImageHint').textContent = AD_SIZE[$('#adSlot').value] + ' Max ' + AD_MAX_KB + ' KB.' +
     (AD_EDIT ? ' Leave empty to keep the current image.' : '');
 }
 
@@ -103,6 +107,7 @@ async function adSave(e) {
   if (!$('#adName').value.trim()) return toast('Enter the advertiser name.', true);
   if (!/^https?:\/\/.+/i.test(link)) return toast('The link must start with https://', true);
   if (!file && !AD_EDIT) return toast('Choose an image.', true);
+  if (adTooBig(file)) return toast(adTooBigText(file), true);
   if (start && end && end < start) return toast('The end date is before the start date.', true);
 
   const btn = $('#adSubmit');
@@ -158,6 +163,11 @@ document.addEventListener('DOMContentLoaded', () => {
   $('#adNew').addEventListener('click', () => adFormOpen(null));
   $('#adCancel').addEventListener('click', () => { $('#adForm').hidden = true; });
   $('#adSlot').addEventListener('change', adHint);
+  /* 大きすぎる画像は、選んだ時点で知らせます */
+  $('#adImage').addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (adTooBig(file)) { toast(adTooBigText(file), true); e.target.value = ''; }
+  });
   $('#adForm').addEventListener('submit', adSave);
   $('#adList').addEventListener('click', adListClick);
 });

@@ -87,7 +87,11 @@
     el.setAttribute('aria-modal', 'true');
     el.setAttribute('aria-label', 'Advertisement');
     el.innerHTML = `<div class="adpop__panel">
-        <button class="adpop__close" type="button" aria-label="Close">×</button>
+        <button class="adpop__close" type="button" aria-label="Close">
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+            <path d="M1 1l12 12M13 1L1 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
         ${adHTML(ad)}
       </div>`;
     const close = () => { el.remove(); removeEventListener('keydown', onKey); };
