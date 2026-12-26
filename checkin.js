@@ -5,12 +5,12 @@
    使える人は、運営と、その回の担当に登録されたアカウントだけです。
    判定はすべて DB の関数で行います（25・26 の SQL）。
 
-   予約者の名簿はここには出しません。名前が出るのは、
-   読み取ったQRの結果だけです。
+   QRが読めないときのために、名簿を検索して手で通す道も残しています。
    ========================================================= */
 
 let CI_EVENTS  = [];
 let CI_EVENT   = '';
+let CI_TICKETS = [];
 let CI_COUNTS  = { people_in: 0, people_total: 0 };
 let CI_STREAM  = null;
 let CI_TIMER   = null;
@@ -21,28 +21,36 @@ let CI_DEMO    = [];
    合言葉は checkin-test.html のQRと同じにしてください */
 const CI_PRACTICE = 'practice';
 const ciDemoTickets = () => [
-  { secret: 'ASDEMO-TARO',   holder_name: 'Test Taro',   quantity: 2, status: 'valid', checked_in_at: null },
-  { secret: 'ASDEMO-HANAKO', holder_name: 'Test Hanako', quantity: 1, status: 'valid', checked_in_at: null }
+  { id: 'demo-taro',   secret: 'ASDEMO-TARO',   holder_name: 'Test Taro',   quantity: 2, status: 'valid', checked_in_at: null },
+  { id: 'demo-hanako', secret: 'ASDEMO-HANAKO', holder_name: 'Test Hanako', quantity: 1, status: 'valid', checked_in_at: null }
 ];
 
 /* 本物の回は DB の関数へ、練習の回はこの画面の中だけで答えます */
 async function ciRpc(name, args) {
   if (CI_EVENT !== CI_PRACTICE) return callRpc(name, args);
-  if (name === 'door_counts') {
+  const fn = name.split('?')[0];
+  if (fn === 'door_list') return CI_DEMO.map(tk => ({ ...tk }));
+  if (fn === 'door_counts') {
     const sum = list => list.reduce((n, tk) => n + tk.quantity, 0);
     return [{ people_in: sum(CI_DEMO.filter(tk => tk.status === 'used')), people_total: sum(CI_DEMO) }];
   }
-  const tk = CI_DEMO.find(x => x.secret === args.p_secret);
+  const tk = CI_DEMO.find(x => fn === 'door_scan' ? x.secret === args.p_secret : x.id === args.p_ticket);
+  if (fn === 'door_set') {
+    if (tk) Object.assign(tk, { status: args.p_in ? 'used' : 'valid', checked_in_at: args.p_in ? new Date().toISOString() : null });
+    return null;
+  }
   if (!tk) return [{ result: 'not_found' }];
   const result = tk.status === 'used' ? 'used' : 'ok';
   if (result === 'ok') Object.assign(tk, { status: 'used', checked_in_at: new Date().toISOString() });
-  return [{ result, holder: tk.holder_name, qty: tk.quantity, at_time: tk.checked_in_at }];
+  return [{ result, ticket_id: tk.id, holder: tk.holder_name, qty: tk.quantity, at_time: tk.checked_in_at }];
 }
 
 /* 受付の「今日」。朝6時までは前の日として扱います（26-door-window.sql と同じ） */
 const ciToday = () => new Date(Date.now() - 6 * 3600e3).toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });
 
 const CI_POLL_MS = 5000;
+const CI_SHOW    = 100;   /* 何千人でも画面が固まらないように、出すのはこの件数まで */
+const CI_PAGE    = 1000;  /* Supabase が1回に返す上限 */
 /* 結果を出しておく時間。通れないときは、少し長めにします */
 const CI_SHOW_OK_MS = 1600;
 const CI_SHOW_NG_MS = 2400;
@@ -88,9 +96,44 @@ function pageHTML() {
 
     <p class="ci__count"><b id="ciIn">0</b> of <span id="ciTotal">0</span> people in</p>
 
+    <input class="ci__search" id="ciSearch" type="search" placeholder="Name or code" aria-label="Search name or code" autocomplete="off">
+    <ul class="ci__list" id="ciList"></ul>
+
     <div class="ci__modal" id="ciModal" role="alert" hidden></div>
 
     <div class="ci__foot">${ciOutButton}</div>`);
+}
+
+function rowHTML(tk) {
+  const used = tk.status === 'used';
+  const off  = tk.status === 'void';
+  const at = used && tk.checked_in_at
+    ? new Date(tk.checked_in_at).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })
+    : '';
+  return `
+    <li class="ci__row ${used ? 'is-in' : ''}">
+      <label>
+        <input type="checkbox" data-id="${esc(tk.id)}" ${used ? 'checked' : ''} ${off ? 'disabled' : ''}>
+        <span class="ci__who">
+          <b>${esc(personName(tk.holder_name))}</b>
+          <span><span class="ci__code">#${esc(doorCode(tk.id))}</span> · ${esc(tk.quantity)} ${tk.quantity > 1 ? 'people' : 'person'}${at ? ' · ' + esc(at) : ''}${off ? ' · cancelled' : ''}</span>
+        </span>
+      </label>
+    </li>`;
+}
+
+function paintList() {
+  const list = $('#ciList');
+  if (!list) return;
+  const needle = $('#ciSearch').value.trim().toLowerCase().replace(/^#/, '');
+  const hits = needle
+    ? CI_TICKETS.filter(tk => (tk.holder_name + ' ' + doorCode(tk.id)).toLowerCase().includes(needle))
+    : CI_TICKETS;
+  const more = hits.length - CI_SHOW;
+  list.innerHTML = (hits.length
+    ? hits.slice(0, CI_SHOW).map(rowHTML).join('')
+    : `<li class="ci__empty">${CI_TICKETS.length ? 'No match.' : 'No bookings for this event yet.'}</li>`)
+    + (more > 0 ? `<li class="ci__empty">${more} more — search to find them.</li>` : '');
 }
 
 function paintCounts() {
@@ -107,7 +150,20 @@ async function pullCounts() {
   paintCounts();
 }
 
-const reload = () => pullCounts().catch(err => toast(err.message, true));
+async function pullList() {
+  const event = CI_EVENT;
+  const all = [];
+  for (let from = 0; event; from += CI_PAGE) {
+    const page = await ciRpc(`door_list?limit=${CI_PAGE}&offset=${from}`, { p_event: event });
+    all.push(...page);
+    if (page.length < CI_PAGE) break;
+  }
+  if (event !== CI_EVENT) return;
+  CI_TICKETS = all;
+  paintList();
+}
+
+const reload = () => Promise.all([pullList(), pullCounts()]).catch(err => toast(err.message, true));
 
 /* --- 結果の表示 --------------------------------------------------------- */
 
@@ -151,6 +207,8 @@ async function handleCode(code) {
     const who = { name: r.holder || '', qty: r.qty || 0 };
     if (r.result === 'ok') {
       showResult('ok', who);
+      const hit = CI_TICKETS.find(tk => tk.id === r.ticket_id);
+      if (hit) { hit.status = 'used'; hit.checked_in_at = r.at_time; paintList(); }
       pullCounts().catch(() => {});
     } else if (r.result === 'used') {
       const at = r.at_time ? new Date(r.at_time).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' }) : '';
@@ -231,11 +289,23 @@ function wirePage() {
   $('#ciEvent').addEventListener('change', () => {
     CI_EVENT = $('#ciEvent').value;
     CI_DEMO = ciDemoTickets();
-    CI_COUNTS = { people_in: 0, people_total: 0 }; ciLast = '';
-    hideResult(); paintCounts(); reload();
+    CI_TICKETS = []; CI_COUNTS = { people_in: 0, people_total: 0 }; ciLast = '';
+    hideResult(); paintList(); paintCounts(); reload();
   });
   $('#ciCam').addEventListener('click', startCamera);
   $('#ciModal').addEventListener('click', hideResult);
+  $('#ciSearch').addEventListener('input', paintList);
+  $('#ciList').addEventListener('change', async e => {
+    const box = e.target.closest('input[type=checkbox][data-id]');
+    if (!box) return;
+    box.disabled = true;
+    try {
+      await ciRpc('door_set', { p_ticket: box.dataset.id, p_in: box.checked });
+    } catch (err) {
+      toast(err.message, true);
+    }
+    await reload();
+  });
 }
 
 function showAndWire(html) {
@@ -281,8 +351,12 @@ async function boot() {
   showAndWire(pageHTML());
   wirePage();
   await reload();
+  /* 名簿は大きいので、数だけをこまめに、名簿は1分ごとに読み直します */
+  let tick = 0;
   CI_TIMER = setInterval(() => {
-    if (!document.hidden) pullCounts().catch(() => {});
+    if (document.hidden) return;
+    if (++tick % 12 === 0) reload();
+    else pullCounts().catch(() => {});
   }, CI_POLL_MS);
 }
 

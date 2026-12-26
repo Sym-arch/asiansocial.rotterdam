@@ -2519,6 +2519,106 @@ function completeGoogleSignIn() {
 }
 
 /* ---------------------------------------------------------
+   参加した回のレビューのお願い
+   開催日から1日あけて（2日後から）、サインインしている人に中央の窓で
+   一度だけ聞きます。聞くのは直近に予約した回だけで、もう書いた回と
+   閉じた回には出しません。投稿先はイベントページの感想と同じです。
+   --------------------------------------------------------- */
+const REVIEW_KEY = 'as_review_asked';
+const REVIEW_AFTER_DAYS = 2;
+let reviewChecking = false;
+
+function reviewAsked() {
+  try { return JSON.parse(localStorage.getItem(REVIEW_KEY)) || []; } catch (err) { return []; }
+}
+
+async function maybeAskReview() {
+  /* 管理・チケット（受付で見せる画面）・予約直後の画面では出しません */
+  const quiet = () => document.body.classList.contains('admin-body') ||
+    $('#ticketMain') || /booked/.test(location.pathname) || $('.modal.is-open');
+  if (reviewChecking || !isSignedIn() || $('#reviewModal') || quiet()) return;
+  reviewChecking = true;
+  try {
+    if (!(await ensureSession())) return;
+    if (contentSource !== 'supabase' && !(await loadContent())) return;
+    const [rsvps, tickets] = await Promise.all([loadMyRsvps(), loadMyTickets()]);
+
+    /* 券がすべて取り消しになっている回は、参加していないものとします */
+    const live = new Set(tickets.filter(x => x.status !== 'void').map(x => x.event_id));
+    const gone = new Set(tickets.filter(x => x.status === 'void' && !live.has(x.event_id)).map(x => x.event_id));
+    const booked = new Set([...rsvps.map(r => r.event_id), ...live].filter(id => id && !gone.has(id)));
+
+    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });
+    const cutoff = new Date(Date.parse(today) - REVIEW_AFTER_DAYS * 86400e3).toISOString().slice(0, 10);
+    const last = EVENTS.filter(e => booked.has(e.id) && e.date && e.date <= cutoff)
+      .sort((a, b) => b.date.localeCompare(a.date))[0];
+    if (!last || reviewAsked().includes(last.id)) return;
+
+    const mine = await callRpc('my_community_posts', { p_event: last.id });
+    if (mine && mine.reviews && mine.reviews.length) return;
+    if (!quiet()) openReviewModal(last);
+  } catch (err) {
+    console.warn('review prompt skipped:', err.message);
+  } finally {
+    reviewChecking = false;
+  }
+}
+
+function openReviewModal(ev) {
+  const el = document.createElement('div');
+  el.className = 'modal modal--sm is-open';
+  el.id = 'reviewModal';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-labelledby', 'reviewTitle');
+  const date = new Date(ev.date).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
+  el.innerHTML = `
+    <div class="modal__scrim" data-close></div>
+    <div class="modal__panel">
+      <div class="modal__head"><h3 id="reviewTitle">${esc(t('ask.title'))}</h3>
+        <button class="modal__close" type="button" data-close aria-label="Close">\u2715</button></div>
+      <form class="modal__body ask">
+        <p class="ask__event">${esc(ev.title)}</p>
+        <p class="ask__date">${esc(date)}</p>
+        <textarea rows="4" minlength="2" maxlength="1000" required
+          aria-label="${esc(t('cm.writeReview'))}" placeholder="${esc(t('cm.reviewPh'))}"></textarea>
+        <p class="ask__note">${esc(t('ask.public'))}</p>
+        <div class="ask__act">
+          <button class="btn btn--brand btn--sm" type="submit">${esc(t('cm.postReview'))}</button>
+          <button class="linkish" type="button" data-close>${esc(t('ask.later'))}</button>
+        </div>
+      </form>
+    </div>`;
+
+  const close = () => {
+    try { localStorage.setItem(REVIEW_KEY, JSON.stringify(reviewAsked().concat(ev.id))); } catch (err) {}
+    el.remove();
+    document.body.style.overflow = '';
+  };
+  el.addEventListener('click', e => { if (e.target.closest('[data-close]')) close(); });
+  el.querySelector('form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const text = el.querySelector('textarea').value.trim();
+    if (text.length < 2) return;
+    const button = el.querySelector('[type=submit]');
+    button.disabled = true;
+    try {
+      await ensureSession();
+      await sbInsert('event_reviews', { event_id: ev.id, body: text });
+      close();
+      toast(t('cm.reviewPosted'));
+    } catch (err) {
+      toast(t('cm.err.post'), true);
+      button.disabled = false;
+    }
+  });
+  document.body.appendChild(el);
+  document.body.style.overflow = 'hidden';
+}
+
+document.addEventListener('member:changed', () => setTimeout(maybeAskReview, 1200));
+
+/* ---------------------------------------------------------
    Shared UI wiring (header menu, reveal-on-scroll, year)
    --------------------------------------------------------- */
 function initShell() {
@@ -2541,6 +2641,7 @@ function initShell() {
   }
   syncAccountLink();
   bindOnce('admin-entry', initAdminEntry);
+  bindOnce('review-ask', () => setTimeout(maybeAskReview, 1200));
   /* 管理ページには解析を入れていないので、Cookie の同意を聞く理由がありません */
   if (!document.body.classList.contains('admin-body')) bindOnce('consent', consentInit);
 

@@ -80,8 +80,6 @@ function ticketHTML(tk) {
 
       <div class="stub__perf" aria-hidden="true"></div>
 
-      ${!used && !off ? qrHTML() : ''}
-
       <div class="stub__foot">
         <div>
           <span class="stub__k">${esc(t('ticket.admitsLabel'))}</span>
@@ -92,6 +90,8 @@ function ticketHTML(tk) {
           <b>#${esc(doorCode(tk.id))}</b>
         </div>
       </div>
+
+      ${!used && !off ? qrHTML() : ''}
 
     </article>
 
