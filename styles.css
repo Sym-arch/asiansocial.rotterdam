@@ -720,7 +720,7 @@ body.door-page{
   height:auto;min-height:0;max-height:100%;overflow:auto;border-radius:14px;background:var(--paper)}
 #reviewModal .modal__body{padding:20px 22px 24px}
 .ask__event{font-weight:600;line-height:1.4}
-.ask__date,.ask__note{font-size:.82rem;color:var(--muted)}
+.ask__date{font-size:.82rem;color:var(--muted)}
 .ask textarea{width:100%;margin:16px 0 8px;padding:12px;font:inherit;border:1px solid var(--rule);
   background:transparent;color:inherit;resize:vertical}
 .ask__act{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:16px}

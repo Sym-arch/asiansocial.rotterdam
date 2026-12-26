@@ -2582,7 +2582,6 @@ function openReviewModal(ev) {
         <p class="ask__date">${esc(date)}</p>
         <textarea rows="4" minlength="2" maxlength="1000" required
           aria-label="${esc(t('cm.writeReview'))}" placeholder="${esc(t('cm.reviewPh'))}"></textarea>
-        <p class="ask__note">${esc(t('ask.public'))}</p>
         <div class="ask__act">
           <button class="btn btn--brand btn--sm" type="submit">${esc(t('cm.postReview'))}</button>
           <button class="linkish" type="button" data-close>${esc(t('ask.later'))}</button>
