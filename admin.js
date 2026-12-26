@@ -70,7 +70,7 @@ async function gate() {
 
 /* ---------------------------------------------------------
    画面の切り替え。URL の # で覚えるので、再読み込みや戻るボタンが効きます
-     #events / #new / #event/<id>/<edit|bookings|staff|media> / #email / #insights / #team
+     #events / #new / #event/<id>/<edit|bookings|staff|media> / #email / #ads / #insights / #team
    --------------------------------------------------------- */
 const SUBS = ['edit', 'bookings', 'staff', 'media'];
 /* 作り替える前の URL をブックマークしていた場合の行き先 */
@@ -83,7 +83,7 @@ function parseRoute() {
   if (a === 'new') return { view: 'event', id: '', sub: 'edit' };
   if (a === 'event' && b) return { view: 'event', id: decodeURIComponent(b), sub: SUBS.includes(c) ? c : 'edit' };
   const view = OLD_HASH[a] || a;
-  return { view: ['email', 'insights', 'team'].includes(view) ? view : 'events', id: '', sub: 'edit' };
+  return { view: ['email', 'ads', 'insights', 'team'].includes(view) ? view : 'events', id: '', sub: 'edit' };
 }
 
 const eventHash = (id, sub) => '#event/' + encodeURIComponent(id) + '/' + sub;
@@ -118,6 +118,7 @@ function applyRoute() {
   if (view === 'email') renderNewsletterEvents();
   if (view === 'insights') { renderKpi(); renderInsights(); }
   if (view === 'team') refreshOrganisers();
+  if (view === 'ads') refreshAds();
   if (view === 'event' && id && sub === 'staff') refreshStaff();
   if (view === 'event' && id && sub === 'media') { renderMedia(); refreshPastAdmin(); }
 }

@@ -50,6 +50,7 @@
         <nav class="adm__menu" aria-label="Admin sections">
           <a href="#events" data-menu="events">Events</a>
           <a href="#email" data-menu="email">Email</a>
+          <a href="#ads" data-menu="ads">Ads</a>
           <a href="#insights" data-menu="insights">Insights</a>
           <a href="#team" data-menu="team">Team</a>
         </nav>
@@ -231,6 +232,55 @@
           </div>
         </section>
 
+        <!-- ADS：イベントページのバナーと、ホームのポップアップ -->
+        <section class="tabpane" data-pane="ads">
+          <div class="adm__bar">
+            <h2>Ads</h2>
+            <button class="btn btn--brand btn--sm" type="button" id="adNew">+ New ad</button>
+          </div>
+          <form class="admin-form" id="adForm" hidden>
+            <div class="form-grid">
+              <div class="field">
+                <label for="adName">Advertiser <span class="req">*</span></label>
+                <input id="adName" type="text" maxlength="100" required>
+              </div>
+              <div class="field">
+                <label for="adSlot">Placement <span class="req">*</span></label>
+                <select id="adSlot">
+                  <option value="banner">Banner — top of event pages</option>
+                  <option value="popup">Popup — home page, while scrolling</option>
+                </select>
+              </div>
+              <div class="field field--full">
+                <label for="adImage">Image <span class="req">*</span></label>
+                <input id="adImage" type="file" accept="image/*">
+                <small id="adImageHint"></small>
+              </div>
+              <div class="field field--full">
+                <label for="adLink">Link <span class="req">*</span></label>
+                <input id="adLink" type="url" required placeholder="https://">
+              </div>
+              <div class="field">
+                <label for="adStart">Start date</label>
+                <input id="adStart" type="date">
+              </div>
+              <div class="field">
+                <label for="adEnd">End date</label>
+                <input id="adEnd" type="date">
+              </div>
+              <div class="field field--full">
+                <label for="adFee">Fee memo</label>
+                <input id="adFee" type="text" maxlength="200">
+              </div>
+            </div>
+            <div class="form-actions">
+              <button class="btn" type="submit" id="adSubmit">Save ad</button>
+              <button class="mini" type="button" id="adCancel">Cancel</button>
+            </div>
+          </form>
+          <div id="adList"><div class="empty">Loading…</div></div>
+        </section>
+
         <section class="tabpane" data-pane="insights">
           <div class="kpi-row" id="adminKpi"></div>
           <div id="insightsBody"><div class="empty">Loading…</div></div>
@@ -274,5 +324,6 @@
 <!-- Insights タブのグラフだけに使います。版は固定（2週間以上前のもの） -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script src="admin.js"></script>
+<script src="admin-ads.js"></script>
 </body>
 </html>
