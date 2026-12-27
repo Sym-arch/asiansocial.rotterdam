@@ -2263,7 +2263,7 @@ function keepLangOnLinks(root) {
   $$('a[href]', root || document).forEach(a => {
     const href = a.getAttribute('href');
     /* 外部リンク・メール・ページ内アンカー・言語メニューは触らない */
-    if (!href || /^(#|mailto:|tel:|https?:|\/\/)/i.test(href)) return;
+    if (!href || a.dataset.lang || /^(#|mailto:|tel:|https?:|\/\/)/i.test(href)) return;
     /* document.baseURI は <base href> があればそれを基準にします。
        location.href を基準にすると、/e/<id> のようなページ上では
        about.html が /e/about.html になってしまい 404 になります */
@@ -2450,6 +2450,7 @@ function initDrawer(nav, burger) {
   if (drawer) {
     nav.insertAdjacentHTML('afterbegin',
       '<button class="nav__close" type="button" aria-label="Close menu">\u00d7</button><div class="nav__me"></div>');
+    nav.insertAdjacentHTML('beforeend', langRowHTML());
     nav.after(veil);
     veil.addEventListener('click', () => set(false));
     document.addEventListener('keydown', e => { if (e.key === 'Escape') set(false); });
@@ -2512,6 +2513,7 @@ function paintUserMenu(name, no) {
     <b class="usermenu__name">${esc(name)}</b>
     ${no ? `<span class="usermenu__no">${esc(no)}</span>` : ''}
     <a class="usermenu__settings" href="details.html">${esc(t('nav.settings'))}</a>
+    ${langRowHTML()}
     <hr>
     <a href="profile.html">${esc(t('account.mine'))}</a>
     <button type="button" class="usermenu__admin" hidden>Admin</button>`;
@@ -2533,6 +2535,15 @@ function paintUserMenu(name, no) {
     });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') show(false); });
   });
+}
+
+/* メニューの中の言語の切り替え。小さい丸の国旗と EN / JA / NL */
+const LANG_FLAGS = { en: 'gb', ja: 'jp', nl: 'nl' };
+function langRowHTML() {
+  const active = currentLang();
+  return `<div class="langrow" aria-label="Language">${LANGS.map(l => `
+    <a href="${esc(translatedUrl(l.code))}" data-lang="${l.code}" class="${l.code === active ? 'is-on' : ''}">
+      <img src="https://cdn.jsdelivr.net/npm/flag-icons@7.2.3/flags/1x1/${LANG_FLAGS[l.code]}.svg" alt="" width="16" height="16">${l.short}</a>`).join('')}</div>`;
 }
 
 function syncAccountLink() {
