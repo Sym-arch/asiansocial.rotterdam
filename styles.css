@@ -1738,8 +1738,8 @@ button.acct-ticket[disabled]{opacity:.5;cursor:default}
 .usermenu__panel a,.usermenu__panel button{text-decoration:none;color:var(--ink);font:inherit;font-size:.9rem;font-weight:600;background:none;border:0;padding:8px 0;cursor:pointer}
 .usermenu__panel .usermenu__settings{font-size:.8rem;font-weight:500;color:var(--muted);text-decoration:underline;padding:4px 0 0}
 @media (min-width:821px){
-  body.signed-in .header .nav:not(.nav--admin) .nav__acc,
-  body.signed-in .header .nav:not(.nav--admin) #adminOpen{display:none}
+  html.is-in .header .nav:not(.nav--admin) .nav__acc,
+  html.is-in .header .nav:not(.nav--admin) #adminOpen{display:none}
   .header .nav:not(.nav--admin) .nav__acc.is-guest{margin-left:8px;border:1px solid var(--rule)}
   .header .nav:not(.nav--admin) .nav__acc.is-guest::after{display:none}
 }
@@ -1751,7 +1751,7 @@ button.acct-ticket[disabled]{opacity:.5;cursor:default}
 .header .langrow a::after{display:none}
 .langrow img{width:16px;height:16px;border-radius:50%;box-shadow:0 0 0 1px var(--rule)}
 .header .nav > .langrow{display:none}
-@media (min-width:821px){ body.signed-in .header .nav:not(.nav--admin) ~ .lang{display:none} }
+@media (min-width:821px){ html.is-in .header .nav:not(.nav--admin) ~ .lang{display:none} }
 @media (max-width:820px){
   .header .nav:not(.nav--admin) ~ .lang{display:none}
   .header .nav:not(.nav--admin) ~ .burger{margin-left:auto}

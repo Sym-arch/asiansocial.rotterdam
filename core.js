@@ -1902,6 +1902,7 @@ function signOut() {
   SESSION = null;
   MEMBER = null;
   DB.set('session', null);
+  DB.set('me', null);
 }
 
 const sbToken = () => (isSignedIn() ? SESSION.access_token : CONFIG.supabase.anonKey);
@@ -2469,7 +2470,7 @@ const initialsOf = name => String(name).split('@')[0].trim().split(/[\s._-]+/)
 async function syncDrawer() {
   const box = $('.nav__me');
   if (!box) return;
-  document.body.classList.toggle('signed-in', isSignedIn());
+  document.documentElement.classList.toggle('is-in', isSignedIn());
   if (!isSignedIn()) {
     const menu = $('.usermenu');
     if (menu) menu.remove();
@@ -2478,23 +2479,28 @@ async function syncDrawer() {
     return;
   }
   const paint = () => {
-    const profile = (MEMBER && MEMBER.profile) || {};
-    const name = profile.name || profile.email || signedInAs();
-    const no = fmtMemberNo(MEMBER && MEMBER.membership && MEMBER.membership.member_no);
+    /* 会員の情報が届くまでは、前に控えた内容を出します。メールの頭文字が一瞬出ないようにです */
+    const saved = DB.get('me', null);
+    const mine = saved && saved.email === signedInAs() ? saved : null;
+    const profile = (MEMBER && MEMBER.profile) || null;
+    const name = profile ? (profile.name || profile.email || signedInAs()) : (mine ? mine.name : signedInAs());
+    const no = profile ? fmtMemberNo(MEMBER.membership && MEMBER.membership.member_no) : (mine ? mine.no : '');
+    const initials = profile || mine ? initialsOf(name) : '';
+    if (profile) DB.set('me', { email: signedInAs(), name, no, initials });
     box.innerHTML = `
-      <span class="nav__avatar" aria-hidden="true">${esc(initialsOf(name))}</span>
+      <span class="nav__avatar" aria-hidden="true">${esc(initials)}</span>
       <b class="nav__name">${esc(name)}</b>
       ${no ? `<span class="nav__no">${esc(no)}</span>` : ''}
       <a class="nav__settings" href="details.html">${esc(t('nav.settings'))}</a>`;
     keepLangOnLinks(box);
-    paintUserMenu(name, no);
+    paintUserMenu(name, no, initials);
   };
   paint();
   if (!MEMBER) { await loadMember(); if (isSignedIn()) paint(); }
 }
 
 /* PC の右上。イニシャルの丸を押すと、アカウントの欄が開きます */
-function paintUserMenu(name, no) {
+function paintUserMenu(name, no, initials) {
   let menu = $('.usermenu');
   if (!menu) {
     const host = $('.header__inner');
@@ -2508,7 +2514,7 @@ function paintUserMenu(name, no) {
   }
   const btn = menu.querySelector('.usermenu__btn');
   const panel = menu.querySelector('.usermenu__panel');
-  btn.textContent = initialsOf(name);
+  btn.textContent = initials;
   panel.innerHTML = `
     <b class="usermenu__name">${esc(name)}</b>
     ${no ? `<span class="usermenu__no">${esc(no)}</span>` : ''}
