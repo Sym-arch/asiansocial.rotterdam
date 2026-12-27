@@ -1765,7 +1765,7 @@ button.acct-ticket[disabled]{opacity:.5;cursor:default}
 :root{--r-card:18px;--r-field:12px;--r-pill:999px}
 
 /* ボタンは両端の丸いカプセル形 */
-.btn,.mini,.lang__btn,.cal__nav button,.pill,.ev-card__tag,.usermenu__admin,
+.btn,.mini,.lang__btn,.cal__nav button,.pill,.usermenu__admin,
 .header .nav:not(.nav--admin) .nav__acc.is-guest{border-radius:var(--r-pill)}
 .burger{border-radius:var(--r-field)}
 
@@ -1786,11 +1786,6 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea,
 .ad--banner .ad__link{overflow:hidden}
 .next-item__img,.acct-suggest__img,.nl-event__img,.md code,.cal__ev,.cal__cell.is-today{border-radius:10px}
 .next-item__img{overflow:hidden}
-
-/* イベントの箱：写真と文字を丸い枠に収めます */
-.ev-card{border:1px solid var(--rule);border-radius:var(--r-card);overflow:hidden;padding-bottom:16px}
-.band:not(.band--day) .ev-card{border-color:var(--rule-night)}
-.ev-card > .ev-card__date,.ev-card > h3,.ev-card > p,.ev-card > .ev-card__foot{margin-left:16px;margin-right:16px}
 
 @media (max-width:820px){
   .nav:not(.nav--admin){border-radius:24px 0 0 24px}
