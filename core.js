@@ -2513,10 +2513,10 @@ function paintUserMenu(name, no) {
     <b class="usermenu__name">${esc(name)}</b>
     ${no ? `<span class="usermenu__no">${esc(no)}</span>` : ''}
     <a class="usermenu__settings" href="details.html">${esc(t('nav.settings'))}</a>
-    ${langRowHTML()}
     <hr>
     <a href="profile.html">${esc(t('account.mine'))}</a>
-    <button type="button" class="usermenu__admin" hidden>Admin</button>`;
+    <button type="button" class="usermenu__admin" hidden>Admin</button>
+    ${langRowHTML()}`;
   keepLangOnLinks(panel);
   bindOnce('usermenu', () => {
     const show = open => {
