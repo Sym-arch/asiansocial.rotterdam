@@ -2468,7 +2468,10 @@ const initialsOf = name => String(name).split('@')[0].trim().split(/[\s._-]+/)
 async function syncDrawer() {
   const box = $('.nav__me');
   if (!box) return;
+  document.body.classList.toggle('signed-in', isSignedIn());
   if (!isSignedIn()) {
+    const menu = $('.usermenu');
+    if (menu) menu.remove();
     box.innerHTML = `<button class="btn btn--brand btn--block" type="button" data-member>${esc(t('account.signin'))}</button>`;
     initMemberLinks();
     return;
@@ -2483,25 +2486,59 @@ async function syncDrawer() {
       ${no ? `<span class="nav__no">${esc(no)}</span>` : ''}
       <a class="nav__settings" href="details.html">${esc(t('nav.settings'))}</a>`;
     keepLangOnLinks(box);
+    paintUserMenu(name, no);
   };
   paint();
   if (!MEMBER) { await loadMember(); if (isSignedIn()) paint(); }
+}
+
+/* PC の右上。イニシャルの丸を押すと、アカウントの欄が開きます */
+function paintUserMenu(name, no) {
+  let menu = $('.usermenu');
+  if (!menu) {
+    const host = $('.header__inner');
+    if (!host) return;
+    host.insertAdjacentHTML('beforeend', `
+      <div class="usermenu">
+        <button class="usermenu__btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Account"></button>
+        <div class="usermenu__panel" hidden></div>
+      </div>`);
+    menu = $('.usermenu');
+  }
+  const btn = menu.querySelector('.usermenu__btn');
+  const panel = menu.querySelector('.usermenu__panel');
+  btn.textContent = initialsOf(name);
+  panel.innerHTML = `
+    <b class="usermenu__name">${esc(name)}</b>
+    ${no ? `<span class="usermenu__no">${esc(no)}</span>` : ''}
+    <a class="usermenu__settings" href="details.html">${esc(t('nav.settings'))}</a>
+    <hr>
+    <a href="profile.html">${esc(t('account.mine'))}</a>
+    <button type="button" class="usermenu__admin" hidden>Admin</button>`;
+  keepLangOnLinks(panel);
+  bindOnce('usermenu', () => {
+    const show = open => {
+      const p = $('.usermenu__panel'), b = $('.usermenu__btn');
+      if (!p) return;
+      /* 運営かどうかは、ヘッダーの Admin ボタンの判定をそのまま使います */
+      const admin = $('#adminOpen');
+      p.querySelector('.usermenu__admin').hidden = !admin || admin.hidden;
+      p.hidden = !open;
+      b.setAttribute('aria-expanded', String(open));
+    };
+    document.addEventListener('click', e => {
+      if (e.target.closest('.usermenu__admin')) { location.href = adminUrl(); return; }
+      const p = $('.usermenu__panel');
+      show(!!e.target.closest('.usermenu__btn') && !!p && p.hidden);
+    });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') show(false); });
+  });
 }
 
 function syncAccountLink() {
   $$('.nav__acc').forEach(el => {
     el.textContent = isSignedIn() ? t('account.mine') : t('account.signin');
     el.classList.toggle('is-guest', !isSignedIn());
-    if (!el.parentNode.classList.contains('nav--admin')) {
-      let set = el.parentNode.querySelector('.nav__set');
-      if (!set) {
-        el.insertAdjacentHTML('afterend', '<a class="nav__set" href="details.html"></a>');
-        set = el.nextElementSibling;
-      }
-      set.textContent = t('nav.settings');
-      set.hidden = !isSignedIn();
-    }
-    el.removeAttribute('data-i18n');              /* ここで入れた文字を消させません */
   });
 }
 

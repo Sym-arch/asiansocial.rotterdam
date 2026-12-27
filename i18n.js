@@ -86,7 +86,7 @@ const I18N = {
     'booked.more':         'Book another one while you’re here',
     'booked.home':         'Back to home',
 
-    'account.link':         'Membership',
+    'account.link':         'My account',
     'account.signin':       'Log in',
     'account.mine':         'My bookings',
     'account.title':        'My bookings',
@@ -466,7 +466,7 @@ const I18N = {
     'rsvp.submit':         'Bevestig mijn aanmelding',
     'rsvp.sending':        'Versturen…',
     'rsvp.privacy':        'Geen account nodig. We gebruiken je gegevens alleen voor deze boeking.',
-    'rsvp.passwordWhy': 'Hiermee maak je je gratis lidmaatschap aan, zodat je boekingen op één plek blijven.',
+    'rsvp.passwordWhy': 'Hiermee maak je je gratis account aan, zodat je boekingen op één plek blijven.',
     'rsvp.asMember':    'Boeken als {name}',
     'rsvp.notYou':      'Ben jij dit niet?',
     'rsvp.haveAccount': 'Al lid?',
@@ -514,7 +514,7 @@ const I18N = {
     'booked.more':         'Boek er nog een nu je toch hier bent',
     'booked.home':         'Terug naar de homepagina',
 
-    'account.link':         'Lidmaatschap',
+    'account.link':         'Mijn account',
     'account.signin':       'Inloggen',
     'account.mine':         'Mijn boekingen',
     'account.title':        'Mijn boekingen',
@@ -548,7 +548,7 @@ const I18N = {
     'account.err.password': 'Gebruik minstens 8 tekens, met zowel letters als cijfers.',
     'account.welcome':      'Je bent nu lid.',
 
-    'account.card':         'Lidmaatschapskaart',
+    'account.card':         'Ledenpas',
     'account.tier.free':    'Gratis lid',
     'account.tier.premium': 'Premium lid',
     'account.since':        'Lid sinds',
@@ -942,7 +942,7 @@ const I18N = {
     'booked.more':         'ほかのイベントも予約する',
     'booked.home':         'ホームに戻る',
 
-    'account.link':         '会員',
+    'account.link':         'マイページ',
     'account.signin':       'ログイン',
     'account.mine':         '予約一覧',
     'account.title':        '予約一覧',
