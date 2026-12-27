@@ -1170,8 +1170,8 @@ async function renderMemberModal() {
 
   if (isSignedIn()) {
     body.innerHTML = loadingHTML();
-    let [, rsvps, tickets, admin] = await Promise.all([
-      loadMember(), loadMyRsvps(), loadMyTickets(), isAdminUser().catch(() => false)
+    let [, rsvps, tickets] = await Promise.all([
+      loadMember(), loadMyRsvps(), loadMyTickets()
     ]);
 
     /* 名前の代わりにメールアドレスが入っている行があれば、黙って直します。
@@ -1190,7 +1190,7 @@ async function renderMemberModal() {
       }
     }
 
-    body.innerHTML = memberCardHTML(rsvps, tickets, admin);
+    body.innerHTML = memberCardHTML(rsvps, tickets);
     wireMemberCard();
   } else {
     body.innerHTML = memberAuthHTML();
@@ -1346,7 +1346,10 @@ function wireAboutBlock() {
   });
 }
 
-function memberCardHTML(rsvps, tickets, isOrganiser) {
+function memberCardHTML(rsvps, tickets) {
+  /* 予約の画面は予約だけにします。サインアウトは設定の画面にあります。
+     管理画面のサインイン欄だけは、ここから出られるように残します */
+  const admin = document.body.classList.contains('admin-body');
   MY_RSVPS = rsvps || [];
   const profile = (MEMBER && MEMBER.profile) || {};
   const name = profile.name || profile.email || signedInAs();
@@ -1435,7 +1438,8 @@ function memberCardHTML(rsvps, tickets, isOrganiser) {
       ${coming.length
         ? `<ul class="acct-list">${coming.map(bookingRow).join('')}</ul>`
         : `<p style="color:var(--muted)">${esc(t('account.noBookings'))}
-             <a href="index.html#events">${esc(t('account.seeEvents'))}</a></p>`}
+             <a href="index.html#events">${esc(t('account.seeEvents'))}</a></p>
+           ${suggestHTML()}`}
     </div>
 
     ${gone.length ? `
@@ -1444,19 +1448,9 @@ function memberCardHTML(rsvps, tickets, isOrganiser) {
       <ul class="acct-list acct-list--past">${gone.map(bookingRow).join('')}</ul>
     </div>` : ''}
 
-    <div class="acct-block">
-      <a class="btn btn--line btn--sm" href="details.html">${esc(t('nav.settings'))}</a>
-    </div>
-
-    ${isOrganiser ? `
-    <div class="acct-block">
-      <h2>${esc(t('account.organiser'))}</h2>
-      <a class="btn btn--line btn--sm" href="${esc(adminUrl())}">${esc(t('account.openAdmin'))}</a>
-    </div>` : ''}
-
-    <div class="acct-foot">
+    ${admin ? `<div class="acct-foot">
       <button class="mini" type="button" id="mcSignOut">${esc(t('account.signout'))}</button>
-    </div>`;
+    </div>` : ''}`;
 }
 
 function memberForgotHTML() {
@@ -1637,6 +1631,18 @@ function wireMemberAuth() {
    予約の一覧（profile.html）とは分けました。予約を見に来た人に
    入力欄を並べると、どこを見ればいいのか分かりにくくなるためです。
    ========================================================= */
+/* 予約が無いときに出す、直近の2件 */
+function suggestHTML() {
+  const list = upcoming().filter(ev => !ev.registrationClosed).slice(0, 2);
+  if (!list.length) return '';
+  return `<div class="acct-suggest">${list.map(ev => `
+    <a href="${esc(eventUrl(ev.id))}">
+      <span class="acct-suggest__img">${ev.image ? `<img src="${esc(ev.image)}" alt="" loading="lazy">` : ''}</span>
+      <span class="acct-suggest__date">${esc(fmtDate(ev, { day: 'numeric', month: 'short' }))}</span>
+      <b>${esc(ev.title)}</b>
+    </a>`).join('')}</div>`;
+}
+
 /* 会員カード。設定の画面に出します */
 function cardHTML() {
   const profile = (MEMBER && MEMBER.profile) || {};
@@ -1743,7 +1749,8 @@ function wireMemberCard() {
     }
   }));
 
-  $('#mcSignOut').addEventListener('click', () => {
+  const out = $('#mcSignOut');
+  if (out) out.addEventListener('click', () => {
     signOut();
     location.href = homeUrl();
   });
@@ -2485,6 +2492,15 @@ function syncAccountLink() {
   $$('.nav__acc').forEach(el => {
     el.textContent = isSignedIn() ? t('account.mine') : t('account.signin');
     el.classList.toggle('is-guest', !isSignedIn());
+    if (!el.parentNode.classList.contains('nav--admin')) {
+      let set = el.parentNode.querySelector('.nav__set');
+      if (!set) {
+        el.insertAdjacentHTML('afterend', '<a class="nav__set" href="details.html"></a>');
+        set = el.nextElementSibling;
+      }
+      set.textContent = t('nav.settings');
+      set.hidden = !isSignedIn();
+    }
     el.removeAttribute('data-i18n');              /* ここで入れた文字を消させません */
   });
 }
