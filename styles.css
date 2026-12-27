@@ -150,6 +150,7 @@ ul,ol{margin:0;padding:0;list-style:none}
 .brand__txt b{font-family:var(--display);font-size:.98rem;font-weight:600;letter-spacing:-.01em}
 .brand__txt span{font-size:.62rem;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--brand-text)}
 .nav{margin-left:auto;display:flex;align-items:center;gap:2px}
+.nav__close,.nav__me,.nav-veil{display:none}
 .nav a{
   text-decoration:none;font-size:.86rem;font-weight:600;color:var(--ink-2);
   padding:8px 12px;position:relative;transition:color .15s ease;
@@ -956,15 +957,31 @@ body.door-page{
     background:var(--paper);border-bottom:1px solid var(--rule);padding:8px var(--gutter) 20px;display:none;
   }
   .nav.is-open{display:flex}
+  /* 右から70%、画面の高さいっぱいに滑り出します */
+  .nav:not(.nav--admin){
+    display:flex;z-index:2;top:0;left:auto;width:70%;height:100vh;height:100dvh;margin:0;
+    padding:0 20px 28px;border:0;overflow-y:auto;overscroll-behavior:contain;
+    transform:translateX(100%);visibility:hidden;
+    transition:transform .3s ease,visibility 0s .3s;
+  }
+  .nav:not(.nav--admin).is-open{transform:none;visibility:visible;transition:transform .3s ease}
+  .nav-veil{display:block;z-index:1;position:fixed;left:0;top:0;width:100%;height:100vh;height:100dvh;background:rgba(14,11,20,.45);opacity:0;pointer-events:none;transition:opacity .3s ease}
+  .nav.is-open + .nav-veil{opacity:1;pointer-events:auto}
+  .nav-open{overflow:hidden}
+  .nav-open .header{z-index:125}   /* Cookie の帯より上に出します */
+  .nav__close{display:block;align-self:flex-end;flex:none;width:44px;height:52px;margin-right:-12px;border:0;background:none;cursor:pointer;font-size:1.7rem;line-height:1;color:var(--ink)}
+  .nav__me{order:-2;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:4px 0 28px;border-bottom:1px solid var(--rule)}
+  .nav__close{order:-3}
+  .nav__avatar{display:flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:50%;margin-bottom:10px;background:var(--brand);color:#fff;font-size:1.25rem;font-weight:700}
+  .nav__name{font-family:var(--display);font-size:1.15rem;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+  .nav__no{font-size:.78rem;letter-spacing:.08em;color:var(--muted)}
+  .nav .nav__settings{padding:8px 0 0;border:0;font-size:.82rem;font-weight:500;color:var(--muted);text-decoration:underline}
   .nav a{padding:14px 0;font-size:1rem;border-bottom:1px solid var(--rule-soft)}
   .nav a::after{display:none}
-  /* ログインは他の項目と役割が違うので、メニューの最後にボタンとして置きます。
-     並べただけだと、たどり着く前に閉じられます。 */
-  .nav__acc{
-    margin-top:14px;border-bottom:0!important;text-align:center;font-weight:700;
-    /* RSVP と同じ赤にすると、どちらが本命か分かりません。枠線にとどめます */
-    border:1px solid var(--rule)!important;color:var(--ink)!important;
-  }
+  /* 並びは アカウント → 予約 → ホームなど の順です。
+     ログイン前は上の欄にログインのボタンがあるので、下のリンクは出しません */
+  .nav .nav__acc{order:-1;font-weight:700}
+  .nav .nav__acc.is-guest{display:none}
   .header .btn{margin:14px 0 0}
   .lang{margin-left:auto}
   .burger{display:flex;margin-left:0}

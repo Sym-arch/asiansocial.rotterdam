@@ -1349,13 +1349,6 @@ function wireAboutBlock() {
 function memberCardHTML(rsvps, tickets, isOrganiser) {
   MY_RSVPS = rsvps || [];
   const profile = (MEMBER && MEMBER.profile) || {};
-  const ship = (MEMBER && MEMBER.membership) || {};
-  const tier = memberTier();
-  const memberNo = fmtMemberNo(ship.member_no);
-  /* カードに載せるので短く（月と年だけ） */
-  const since = ship.started_at
-    ? new Date(ship.started_at).toLocaleDateString(dateLocale(), { year: 'numeric', month: 'long' })
-    : '';
   const name = profile.name || profile.email || signedInAs();
 
   /* 予約からチケットを引く手がかりを二つ持ちます。
@@ -1437,19 +1430,6 @@ function memberCardHTML(rsvps, tickets, isOrganiser) {
   };
 
   return `
-    <section class="mcard" aria-label="${esc(t('account.card'))}">
-      <span class="mcard__ring" aria-hidden="true"></span>
-      <div class="mcard__top"><span>Asian Socials</span><span>Rotterdam · Amsterdam</span></div>
-      <div>
-        ${memberNo ? `<div class="mcard__no">${esc(memberNo)}</div>` : ''}
-        <div class="mcard__name">${esc(name)}</div>
-        <div class="mcard__meta">
-          <span>${esc(t(tier === 'premium' ? 'account.tier.premium' : 'account.tier.free'))}</span>
-          ${since ? `<span>${esc(t('account.since'))} ${esc(since)}</span>` : ''}
-        </div>
-      </div>
-    </section>
-
     <div class="acct-block">
       <h2>${esc(t('account.upcoming'))}</h2>
       ${coming.length
@@ -1465,9 +1445,7 @@ function memberCardHTML(rsvps, tickets, isOrganiser) {
     </div>` : ''}
 
     <div class="acct-block">
-      <h2>${esc(t('account.details'))}</h2>
-      <p style="color:var(--muted);font-size:.9rem;margin:-6px 0 14px">${esc(name)}</p>
-      <a class="btn btn--line btn--sm" href="details.html">${esc(t('account.editDetails'))}</a>
+      <a class="btn btn--line btn--sm" href="details.html">${esc(t('nav.settings'))}</a>
     </div>
 
     ${isOrganiser ? `
@@ -1659,8 +1637,32 @@ function wireMemberAuth() {
    予約の一覧（profile.html）とは分けました。予約を見に来た人に
    入力欄を並べると、どこを見ればいいのか分かりにくくなるためです。
    ========================================================= */
+/* 会員カード。設定の画面に出します */
+function cardHTML() {
+  const profile = (MEMBER && MEMBER.profile) || {};
+  const ship = (MEMBER && MEMBER.membership) || {};
+  const memberNo = fmtMemberNo(ship.member_no);
+  const since = ship.started_at
+    ? new Date(ship.started_at).toLocaleDateString(dateLocale(), { year: 'numeric', month: 'long' })
+    : '';
+  return `
+    <section class="mcard" aria-label="${esc(t('account.card'))}">
+      <span class="mcard__ring" aria-hidden="true"></span>
+      <div class="mcard__top"><span>Asian Socials</span><span>Rotterdam · Amsterdam</span></div>
+      <div>
+        ${memberNo ? `<div class="mcard__no">${esc(memberNo)}</div>` : ''}
+        <div class="mcard__name">${esc(profile.name || profile.email || signedInAs())}</div>
+        <div class="mcard__meta">
+          <span>${esc(t(memberTier() === 'premium' ? 'account.tier.premium' : 'account.tier.free'))}</span>
+          ${since ? `<span>${esc(t('account.since'))} ${esc(since)}</span>` : ''}
+        </div>
+      </div>
+    </section>`;
+}
+
 function detailsHTML(profile) {
   return `
+    ${cardHTML()}
     <div class="acct-block">
       <h2>${esc(t('account.name'))}</h2>
       <!-- ふだんは表示だけにします。保存ボタンが出たままだと、
@@ -1681,10 +1683,15 @@ function detailsHTML(profile) {
       </div>
     </div>
 
-    ${aboutBlockHTML(profile)}`;
+    ${aboutBlockHTML(profile)}
+
+    <div class="acct-foot">
+      <button class="mini" type="button" id="dtSignOut">${esc(t('account.signout'))}</button>
+    </div>`;
 }
 
 function wireDetails() {
+  $('#dtSignOut').addEventListener('click', () => { signOut(); location.href = homeUrl(); });
   /* 名前は「編集」を押したときだけ書き換えられるようにします */
   const nameView = $('#mcNameView'), nameEdit = $('#mcNameEdit');
   const showEdit = on => { if (nameView && nameEdit) { nameView.hidden = on; nameEdit.hidden = !on; } };
@@ -2419,9 +2426,65 @@ const isLocalHost = () => /^(localhost|127\.|0\.0\.0\.0|\[?::1)/.test(location.h
  * ヘッダーの会員リンクの文字を、いまの状態に合わせます。
  * 「Membership」だけだと、入る場所なのか自分の情報なのか分かりません。
  */
+/* ---------------------------------------------------------
+   スマホのメニュー。右から開き、上にアカウントの欄を置きます
+   --------------------------------------------------------- */
+function initDrawer(nav, burger) {
+  const drawer = !nav.classList.contains('nav--admin');
+  const veil = document.createElement('div');
+  veil.className = 'nav-veil';
+  const set = open => {
+    nav.classList.toggle('is-open', open);
+    burger.setAttribute('aria-expanded', String(open));
+    if (!drawer) return;
+    document.body.classList.toggle('nav-open', open);
+    if (open) syncDrawer();
+  };
+  if (drawer) {
+    nav.insertAdjacentHTML('afterbegin',
+      '<button class="nav__close" type="button" aria-label="Close menu">\u00d7</button><div class="nav__me"></div>');
+    nav.after(veil);
+    veil.addEventListener('click', () => set(false));
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') set(false); });
+    matchMedia('(min-width:821px)').addEventListener('change', () => set(false));
+    document.addEventListener('member:changed', syncDrawer);
+  }
+  burger.addEventListener('click', () => set(!nav.classList.contains('is-open')));
+  nav.addEventListener('click', e => {
+    if (e.target.closest('a, .nav__close, [data-member]')) set(false);
+  });
+}
+
+const initialsOf = name => String(name).split('@')[0].trim().split(/[\s._-]+/)
+  .filter(Boolean).slice(0, 2).map(w => Array.from(w)[0].toUpperCase()).join('');
+
+async function syncDrawer() {
+  const box = $('.nav__me');
+  if (!box) return;
+  if (!isSignedIn()) {
+    box.innerHTML = `<button class="btn btn--brand btn--block" type="button" data-member>${esc(t('account.signin'))}</button>`;
+    initMemberLinks();
+    return;
+  }
+  const paint = () => {
+    const profile = (MEMBER && MEMBER.profile) || {};
+    const name = profile.name || profile.email || signedInAs();
+    const no = fmtMemberNo(MEMBER && MEMBER.membership && MEMBER.membership.member_no);
+    box.innerHTML = `
+      <span class="nav__avatar" aria-hidden="true">${esc(initialsOf(name))}</span>
+      <b class="nav__name">${esc(name)}</b>
+      ${no ? `<span class="nav__no">${esc(no)}</span>` : ''}
+      <a class="nav__settings" href="details.html">${esc(t('nav.settings'))}</a>`;
+    keepLangOnLinks(box);
+  };
+  paint();
+  if (!MEMBER) { await loadMember(); if (isSignedIn()) paint(); }
+}
+
 function syncAccountLink() {
   $$('.nav__acc').forEach(el => {
     el.textContent = isSignedIn() ? t('account.mine') : t('account.signin');
+    el.classList.toggle('is-guest', !isSignedIn());
     el.removeAttribute('data-i18n');              /* ここで入れた文字を消させません */
   });
 }
@@ -2662,16 +2725,9 @@ function initShell() {
   applyI18n();
 
   const nav = $('#nav'), burger = $('#burger');
-  if (nav && burger) {
-    bindOnce('burger', () => {
-      burger.addEventListener('click', () => {
-        const open = nav.classList.toggle('is-open');
-        burger.setAttribute('aria-expanded', String(open));
-      });
-      nav.addEventListener('click', e => { if (e.target.tagName === 'A') nav.classList.remove('is-open'); });
-    });
-  }
+  if (nav && burger) bindOnce('burger', () => initDrawer(nav, burger));
   syncAccountLink();
+  if (nav && !nav.classList.contains('nav--admin')) syncDrawer();
   bindOnce('admin-entry', initAdminEntry);
   bindOnce('review-ask', () => setTimeout(maybeAskReview, 1200));
   /* 管理ページには解析を入れていないので、Cookie の同意を聞く理由がありません */
