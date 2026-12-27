@@ -1700,6 +1700,7 @@ button.acct-ticket[disabled]{opacity:.5;cursor:default}
 .adpop img{display:block;max-width:100%;max-height:75vh;max-height:75dvh;border-radius:12px}
 .adpop__close{position:absolute;right:-10px;top:-14px;width:36px;height:36px;padding:0;display:flex;align-items:center;justify-content:center;border:0;border-radius:50%;background:#fff;color:#0e0b14;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.3)}
 .adpop__close svg{display:block}
+.adpop__panel:focus{outline:none}
 .adrow{display:flex;gap:16px;align-items:flex-start;padding:16px 0;border-top:1px solid var(--rule)}
 .adrow__img{flex:none;width:120px;aspect-ratio:4/3;object-fit:contain;background:var(--paper-2);border-radius:8px}
 .adrow__body{flex:1;min-width:0}

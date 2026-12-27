@@ -86,7 +86,7 @@
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
     el.setAttribute('aria-label', 'Advertisement');
-    el.innerHTML = `<div class="adpop__panel">
+    el.innerHTML = `<div class="adpop__panel" tabindex="-1">
         <button class="adpop__close" type="button" aria-label="Close">
           <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
             <path d="M1 1l12 12M13 1L1 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
@@ -104,7 +104,8 @@
     document.body.appendChild(el);
     countClicks(el, ad);
     try { sessionStorage.setItem(POP_KEY, '1'); } catch { /* 覚えられなくても出せます */ }
-    el.querySelector('.adpop__close').focus({ preventScroll: true });
+    /* バツに直接合わせると、開いた瞬間に赤い枠が付くので、広告の箱に合わせます */
+    el.querySelector('.adpop__panel').focus({ preventScroll: true });
     hit(ad, 'view');
   }
 
