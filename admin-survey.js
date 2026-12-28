@@ -64,7 +64,7 @@ function svPaint() {
   box.innerHTML = `
     <div class="adm__bar"><h2>Survey <span class="pill">${rows.length}</span></h2>
       <button class="mini" type="button" id="svCsv">Export CSV</button></div>
-    <p class="svnote">Open until 31 January 2027. Links to share: <code>${link}?src=instagram</code>, <code>?src=ad</code>, <code>?src=email</code></p>
+    <p class="svnote">Open until 31 January 2027. Share one of these links:<br>${['instagram', 'ad', 'email'].map(x => `${esc(x)}: <code>${link}?src=${x}</code>`).join('<br>')}</p>
 
     <h3 class="svh">Free dinner social draw</h3>
     ${winners.length

@@ -162,7 +162,7 @@ async function renderSurvey() {
 document.addEventListener('DOMContentLoaded', () => {
   if (onProxy()) { location.href = nativeUrl(currentLang()); return; }
   /* どのリンクから来たか（?src=instagram など）。Google から戻ると消えるので控えます */
-  const src = new URLSearchParams(location.search).get('src');
+  const src = (/^[\w-]+/.exec(new URLSearchParams(location.search).get('src') || '') || [''])[0];
   if (src) DB.set('survey', Object.assign(draft(), { source: src.slice(0, 40) }));
 
   initShell();
