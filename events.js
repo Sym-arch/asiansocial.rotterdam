@@ -17,11 +17,8 @@ function allEventsHTML() {
       : `<p class="empty">${esc(empty)}</p>`}`;
 
   return `
-    <div class="sec__head">
-      <p class="label label--brand">${esc(t('events.label'))}</p>
-      <div>
-        <h1>${esc(t('events.allTitle'))}</h1>
-      </div>
+    <div class="sec__head sec__head--left">
+      <h1>${esc(t('events.allTitle'))}</h1>
     </div>
     ${group(t('events.upcomingTitle'), next, t('events.none'))}
     ${group(t('events.pastTitle'), past, t('events.noPast'), 'past')}`;

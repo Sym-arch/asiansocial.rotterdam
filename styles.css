@@ -1864,3 +1864,6 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea,
 @media (min-width:821px){
   .ad--banner .ad__frame{max-width:640px;margin-inline:auto}
 }
+
+/* イベント一覧の見出しは、左の端にそろえます */
+.sec__head.sec__head--left{display:block}
