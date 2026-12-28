@@ -2217,6 +2217,8 @@ function proxyLang() {
 
 /* 自前ドメインでの表示言語（?lang=xx）。フォーム周りだけこれで訳します。 */
 function uiLang() {
+  /* 英語だけで出すページ（アンケート）は <html data-only="en"> で決めます */
+  if (document.documentElement.dataset.only) return document.documentElement.dataset.only;
   const code = new URLSearchParams(location.search).get('lang');
   return (code && I18N[code]) ? code : 'en';
 }
@@ -2689,8 +2691,7 @@ function completeGoogleSignIn() {
 
   /* アンケートの途中で Google へ行った人が、別のページに戻されたときは連れ戻します */
   if (Date.now() - DB.get('surveyPending', 0) < 30 * 60000 && !/survey\.html$/.test(location.pathname)) {
-    const lang = DB.get('survey', {}).lang;
-    location.replace('survey.html' + (lang && lang !== 'en' ? '?lang=' + lang : ''));
+    location.replace('survey.html');
     return true;
   }
   document.dispatchEvent(new CustomEvent('member:changed'));

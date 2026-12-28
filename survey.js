@@ -154,7 +154,6 @@ async function renderSurvey() {
       return;
     }
     if (!$('#svConsent').checked) { toast(t('consent.err'), true); $('#svConsent').focus(); return; }
-    DB.set('survey', Object.assign(draft(), { lang: uiLang() }));
     DB.set('surveyPending', Date.now());
     if (isSignedIn()) sendSurvey();
     else openMemberModal('create').then(() => { $('#memberTitle').textContent = t('survey.title'); });
