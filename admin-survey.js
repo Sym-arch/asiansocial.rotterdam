@@ -64,7 +64,7 @@ function svPaint() {
   box.innerHTML = `
     <div class="adm__bar"><h2>Survey <span class="pill">${rows.length}</span></h2>
       <button class="mini" type="button" id="svCsv">Export CSV</button></div>
-    <p class="svnote">Open until 31 January 2027. Share one of these links:<br>${['instagram', 'ad', 'email'].map(x => `${esc(x)}: <code>${link}?src=${x}</code>`).join('<br>')}</p>
+    <p class="svnote">Open until 31 January 2027. Link to share: <code>${link}</code></p>
 
     <h3 class="svh">Free dinner social draw</h3>
     ${winners.length
@@ -95,8 +95,8 @@ function svCsv() {
   /* 先頭が = などの回答は、表計算ソフトで式として動かないようにします */
   const cell = v => '"' + String(v == null ? '' : v).replace(/^([=+\-@])/, "'$1").replace(/"/g, '""') + '"';
   const cols = ['interests', 'wish', 'reasons', 'age', 'gender', 'nationality', 'city', 'occupation', 'heard'];
-  const lines = [['name', 'email', 'birthdate', 'source', 'answered', ...cols].map(cell).join(',')];
-  SURVEY_ROWS.forEach(r => lines.push([r.name, r.email, r.birthdate, r.source, r.created_at,
+  const lines = [['name', 'email', 'birthdate', 'answered', ...cols].map(cell).join(',')];
+  SURVEY_ROWS.forEach(r => lines.push([r.name, r.email, r.birthdate, r.created_at,
     ...cols.map(q => q === 'wish' ? r.answers.wish : svValues(r, q).map(v => q === 'age' ? v : svLabel(q, v)).join('; '))].map(cell).join(',')));
   download('asr-survey-' + SURVEY_NOW + '.csv', '\ufeff' + lines.join('\r\n'), 'text/csv;charset=utf-8');
 }

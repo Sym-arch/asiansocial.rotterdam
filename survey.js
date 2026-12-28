@@ -81,7 +81,7 @@ async function sendSurvey() {
       p_survey: SURVEY_ID,
       p_answers: { interests: a.interests, wish: a.wish, reasons: a.reasons,
                    gender: a.gender, occupation: a.occupation, heard: a.heard },
-      p_source: d.source || '',
+      p_source: null,
       p_nationality: a.nationality, p_city: a.city, p_birthdate: a.birthdate
     });
     DB.set('survey', {});
@@ -161,10 +161,6 @@ async function renderSurvey() {
 
 document.addEventListener('DOMContentLoaded', () => {
   if (onProxy()) { location.href = nativeUrl(currentLang()); return; }
-  /* どのリンクから来たか（?src=instagram など）。Google から戻ると消えるので控えます */
-  const src = (/^[\w-]+/.exec(new URLSearchParams(location.search).get('src') || '') || [''])[0];
-  if (src) DB.set('survey', Object.assign(draft(), { source: src.slice(0, 40) }));
-
   initShell();
   renderSurvey();
   document.addEventListener('member:changed', () => {
