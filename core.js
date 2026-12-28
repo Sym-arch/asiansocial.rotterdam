@@ -1267,7 +1267,16 @@ const OTHER_CODES = ['AD','AE','AG','AL','AM','AO','AR','AT','AU','AZ','BA','BB'
   'PG','PL','PS','PT','PW','PY','QA','RO','RS','RU','RW','SA','SB','SC','SD','SE','SI','SK','SL','SM',
   'SN','SO','SR','SS','ST','SV','SY','SZ','TD','TG','TN','TO','TR','TT','TV','TZ','UA','UG','US','UY',
   'VA','VC','VE','VU','WS','XK','YE','ZA','ZM','ZW'];
-const CITY_CODES = ['rotterdam', 'amsterdam', 'the-hague', 'utrecht', 'other-nl', 'abroad'];
+const CITY_CODES = ['rotterdam', 'amsterdam', 'delft', 'the-hague', 'utrecht', 'eindhoven', 'other-nl', 'abroad'];
+
+/* アンケートの選択肢。回答のページと管理画面の集計の両方で使います */
+const SURVEY_OPTIONS = {
+  interests: ['dinner', 'tasting', 'workshop', 'festival', 'tea', 'language', 'party', 'karaoke', 'games', 'sports', 'running', 'outdoor', 'networking', 'premium'],
+  reasons: ['friends', 'cultures', 'interests', 'food', 'culture', 'career', 'dating', 'languages', 'fun'],
+  gender: ['male', 'female', 'nonbinary', 'other', 'na'],
+  occupation: ['student', 'parttime', 'fulltime', 'owner', 'freelance', 'looking', 'na'],
+  heard: ['meetup', 'whatsapp', 'instagram', 'friend', 'event', 'website'],
+};
 
 function countryName(code) {
   try {
@@ -2678,6 +2687,11 @@ function completeGoogleSignIn() {
     user: { id: payload.sub, email }
   }, email);
 
+  /* アンケートの途中で Google へ行った人が、別のページに戻されたときは連れ戻します */
+  if (Date.now() - DB.get('surveyPending', 0) < 30 * 60000 && !/survey\.html$/.test(location.pathname)) {
+    location.replace('survey.html');
+    return true;
+  }
   document.dispatchEvent(new CustomEvent('member:changed'));
   toast(t('account.googleWelcome'));
   loadMember().then(() => document.dispatchEvent(new CustomEvent('member:changed')));

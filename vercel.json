@@ -23,7 +23,7 @@
       "permanent": false
     },
     {
-      "source": "/:page(index|about|partners|events|event|policy|profile|details|ticket|booked|reset)\\.html",
+      "source": "/:page(index|about|partners|events|event|policy|profile|details|ticket|booked|reset|survey)\\.html",
       "has": [
         {
           "type": "host",

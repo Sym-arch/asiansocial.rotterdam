@@ -83,7 +83,7 @@ function parseRoute() {
   if (a === 'new') return { view: 'event', id: '', sub: 'edit' };
   if (a === 'event' && b) return { view: 'event', id: decodeURIComponent(b), sub: SUBS.includes(c) ? c : 'edit' };
   const view = OLD_HASH[a] || a;
-  return { view: ['email', 'ads', 'insights', 'team'].includes(view) ? view : 'events', id: '', sub: 'edit' };
+  return { view: ['email', 'ads', 'insights', 'survey', 'team'].includes(view) ? view : 'events', id: '', sub: 'edit' };
 }
 
 const eventHash = (id, sub) => '#event/' + encodeURIComponent(id) + '/' + sub;
@@ -119,6 +119,7 @@ function applyRoute() {
   if (view === 'insights') { renderKpi(); renderInsights(); }
   if (view === 'team') refreshOrganisers();
   if (view === 'ads') refreshAds();
+  if (view === 'survey') refreshSurvey();
   if (view === 'event' && id && sub === 'staff') refreshStaff();
   if (view === 'event' && id && sub === 'media') { renderMedia(); refreshPastAdmin(); }
 }

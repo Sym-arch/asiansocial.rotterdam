@@ -1793,3 +1793,36 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea,
 @media (max-width:680px){
   .modal__panel{border-radius:0}   /* 電話では画面いっぱいに開くので、角は丸めません */
 }
+
+/* ---------- アンケート ---------- */
+.sv-wrap{max-width:760px}
+.sv__lead{color:var(--muted);line-height:1.7;margin:0 0 30px}
+.sv{display:grid;gap:30px}
+.sv__q{border:0;padding:0;margin:0;min-width:0}
+.sv__q legend,.sv__title{display:block;font-weight:700;margin-bottom:10px;padding:0}
+.sv__n{display:inline-block;min-width:1.6em;color:var(--brand-text)}
+.sv__hint{font-size:.82rem;color:var(--muted);margin:0 0 10px}
+.sv__chips{display:flex;flex-wrap:wrap;gap:8px}
+.sv__chip{position:relative;cursor:pointer}
+.sv__chip input{position:absolute;opacity:0;width:1px;height:1px}
+.sv__chip span{display:block;padding:10px 16px;border:1px solid var(--rule);border-radius:var(--r-pill);font-size:.9rem}
+.sv__chip input:checked + span{background:var(--brand);border-color:var(--brand);color:#fff}
+.sv__chip input:focus-visible + span{outline:2px solid var(--brand);outline-offset:2px}
+.sv textarea{width:100%;font:inherit;padding:12px 14px;border:1px solid var(--rule);background:transparent;color:inherit}
+.sv__prize{padding:16px 18px;border-radius:var(--r-card);background:var(--paper-2);line-height:1.7;margin:0}
+.sv__done{display:grid;gap:14px;justify-items:start;line-height:1.7}
+
+/* ---------- 管理画面のアンケート集計 ---------- */
+.svh{margin:34px 0 12px;font-size:1.05rem}
+.svnote{color:var(--muted);font-size:.86rem;line-height:1.7;margin:0 0 10px;overflow-wrap:anywhere}
+.svgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:22px}
+.svgrid h4{margin:0 0 8px;font-size:.9rem}
+.svbar{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:.82rem;padding:3px 0}
+.svbar i{display:block;height:8px;border-radius:var(--r-pill);background:var(--paper-2);overflow:hidden}
+.svbar b{display:block;height:100%;background:var(--brand)}
+.svbar em{font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums}
+.svev{border:1px solid var(--rule);border-radius:var(--r-card);padding:14px 16px;font-size:.84rem;line-height:1.6}
+.svev small{display:block;color:var(--muted);margin-bottom:8px}
+.svev p span{display:inline-block;min-width:52px;color:var(--muted)}
+.svwin,.svwish{display:grid;gap:8px;line-height:1.6;overflow-wrap:anywhere}
+.svwish li{padding:10px 14px;background:var(--paper-2);border-radius:var(--r-field)}
