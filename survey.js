@@ -134,7 +134,6 @@ async function renderSurvey() {
 
   box.innerHTML = `<form class="sv" id="svForm" novalidate>
     ${SURVEY_Q.map((q, i) => questionHTML(q, i, value[q[0]])).join('')}
-    <p class="sv__prize">${esc(t('survey.prize'))}</p>
     ${consentHTML('svConsent', 'survey.consent')}
     <button class="btn btn--brand btn--block" type="submit">${esc(t('survey.send'))}</button>
     ${isSignedIn() ? '' : `<p class="sv__hint">${esc(t('survey.needAccount'))}</p>`}

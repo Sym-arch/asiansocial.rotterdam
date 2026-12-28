@@ -1796,20 +1796,25 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea,
 
 /* ---------- アンケート ---------- */
 .sv-wrap{max-width:760px}
-.sv__lead{color:var(--muted);line-height:1.7;margin:0 0 30px}
-.sv{display:grid;gap:30px}
+.sv-wrap .acct-h1{text-wrap:balance}
+.sv__lead{color:var(--muted);font-size:.92rem;line-height:1.7;margin:0 0 30px;text-wrap:pretty}
+.sv{display:grid;gap:28px}
 .sv__q{border:0;padding:0;margin:0;min-width:0}
-.sv__q legend,.sv__title{display:block;font-weight:700;margin-bottom:10px;padding:0}
-.sv__n{display:inline-block;min-width:1.6em;color:var(--brand-text)}
-.sv__hint{font-size:.82rem;color:var(--muted);margin:0 0 10px}
-.sv__chips{display:flex;flex-wrap:wrap;gap:8px}
+/* 2行になっても、番号の下に文字が回り込まないようにします */
+.sv__q legend,.sv__title{display:block;font-weight:700;line-height:1.45;margin-bottom:10px;padding:0 0 0 1.6em;text-indent:-1.6em;text-wrap:balance}
+.sv__n{display:inline-block;width:1.6em;text-indent:0;color:var(--brand-text)}
+.sv__hint{font-size:.8rem;color:var(--muted);margin:0 0 10px;text-wrap:pretty}
+.sv__chips{display:flex;flex-wrap:wrap;gap:7px}
 .sv__chip{position:relative;cursor:pointer}
 .sv__chip input{position:absolute;opacity:0;width:1px;height:1px}
-.sv__chip span{display:block;padding:10px 16px;border:1px solid var(--rule);border-radius:var(--r-pill);font-size:.9rem}
-.sv__chip input:checked + span{background:var(--brand);border-color:var(--brand);color:#fff}
+.sv__chip span{display:block;padding:7px 12px;border:1px solid var(--rule);border-radius:var(--r-pill);font-size:.8rem;line-height:1.35}
+/* 選んだものは、ふちを赤くします */
+.sv__chip input:checked + span{border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand);color:var(--brand-text)}
 .sv__chip input:focus-visible + span{outline:2px solid var(--brand);outline-offset:2px}
 .sv textarea{width:100%;font:inherit;padding:12px 14px;border:1px solid var(--rule);background:transparent;color:inherit}
-.sv__prize{padding:16px 18px;border-radius:var(--r-card);background:var(--paper-2);line-height:1.7;margin:0}
+.sv__prize{margin:0 0 22px;padding:16px 18px;border:2px solid var(--brand);border-radius:var(--r-card);line-height:1.6;font-size:.92rem;text-wrap:pretty}
+.sv__prize b{display:block;font-family:var(--display);font-size:1.25rem;line-height:1.3;color:var(--brand-text);margin-bottom:4px;text-wrap:balance}
+.sv-wrap:has(.sv__done) .sv__prize{display:none}
 .sv__done{display:grid;gap:14px;justify-items:start;line-height:1.7}
 
 /* ---------- 管理画面のアンケート集計 ---------- */
