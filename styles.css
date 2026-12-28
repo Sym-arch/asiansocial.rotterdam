@@ -1859,3 +1859,8 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea,
 .ins-stats{display:flex;flex-wrap:wrap;gap:14px clamp(26px,4vw,48px);margin:0 0 20px}
 .ins-stats b{display:block;font-family:var(--display);font-weight:600;font-size:1.7rem;line-height:1.2}
 .ins-stats span{font-size:.68rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+
+/* PCではバナーが高くなりすぎるので、幅を抑えて中央に置きます（4:1なので高さは最大160px） */
+@media (min-width:821px){
+  .ad--banner .ad__frame{max-width:640px;margin-inline:auto}
+}
