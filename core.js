@@ -2689,7 +2689,8 @@ function completeGoogleSignIn() {
 
   /* アンケートの途中で Google へ行った人が、別のページに戻されたときは連れ戻します */
   if (Date.now() - DB.get('surveyPending', 0) < 30 * 60000 && !/survey\.html$/.test(location.pathname)) {
-    location.replace('survey.html');
+    const lang = DB.get('survey', {}).lang;
+    location.replace('survey.html' + (lang && lang !== 'en' ? '?lang=' + lang : ''));
     return true;
   }
   document.dispatchEvent(new CustomEvent('member:changed'));
