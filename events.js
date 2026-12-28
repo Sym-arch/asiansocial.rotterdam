@@ -21,7 +21,6 @@ function allEventsHTML() {
       <p class="label label--brand">${esc(t('events.label'))}</p>
       <div>
         <h1>${esc(t('events.allTitle'))}</h1>
-        <p>${esc(t('events.allBody'))}</p>
       </div>
     </div>
     ${group(t('events.upcomingTitle'), next, t('events.none'))}
