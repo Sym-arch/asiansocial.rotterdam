@@ -326,7 +326,7 @@ const I18N = {
     'survey.missing': 'Please answer every question.',
     'survey.thanks': 'Thank you!',
     'survey.thanksBody': 'We will plan events based on your answers. Winners of the free dinner social hear from us by email in February.',
-    'survey.seeEvents': 'See upcoming events',
+    'survey.home': 'Back to home',
     'survey.edit': 'Change my answers',
     'survey.closed': 'This survey has closed. Thank you for your answers!',
     'profile.city.delft': 'Delft',

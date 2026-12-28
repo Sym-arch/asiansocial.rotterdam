@@ -63,7 +63,7 @@ function doneHTML() {
   return `<div class="sv__done">
     <h2>${esc(t('survey.thanks'))}</h2>
     <p>${esc(t('survey.thanksBody'))}</p>
-    <a class="btn btn--brand" href="events.html">${esc(t('survey.seeEvents'))}</a>
+    <a class="btn btn--brand" href="index.html">${esc(t('survey.home'))}</a>
     <p><button type="button" class="linkish" id="svEdit">${esc(t('survey.edit'))}</button></p>
   </div>`;
 }

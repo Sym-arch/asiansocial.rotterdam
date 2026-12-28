@@ -1814,7 +1814,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea,
 .sv textarea{width:100%;font:inherit;padding:12px 14px;border:1px solid var(--rule);background:transparent;color:inherit}
 .sv__prize{margin:0 0 22px;padding:16px 18px;border:2px solid var(--brand);border-radius:var(--r-card);line-height:1.6;font-size:.92rem;text-wrap:pretty}
 .sv__prize b{display:block;font-family:var(--display);font-size:1.25rem;line-height:1.3;color:var(--brand-text);margin-bottom:4px;text-wrap:balance}
-.sv-wrap:has(.sv__done) .sv__prize{display:none}
+.sv-wrap:has(.sv__done) :is(.acct-h1,.sv__prize,.sv__lead){display:none}
 .sv__done{display:grid;gap:14px;justify-items:start;line-height:1.7}
 
 /* ---------- 管理画面のアンケート集計 ---------- */
