@@ -307,7 +307,7 @@ const I18N = {
     'policy.title':   'Event policy and privacy',
     'page.survey': 'Survey — Asian Socials',
     'survey.title': 'What should we do next?',
-    'survey.lead': 'You choose what we organise. Tell us what you are looking forward to. It takes about 2 minutes, and we collect answers until 31 January.',
+    'survey.lead': 'Let\'s keep building Asian Socials together, in 2027 too! Tell us what you are looking forward to. It takes about 2 minutes, and we collect answers until 31 January.',
     'survey.multi': 'Choose as many as you like.',
     'survey.q.interests': 'Which events are you looking forward to?',
     'survey.q.wish': 'What would you like us to organise?',
