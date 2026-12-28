@@ -1,7 +1,7 @@
 /* =========================================================
    管理画面の Survey タブ。admin.js の後で読み込みます。
    回答は survey_rows（運営だけが呼べます）で取り、ここで数えます。
-   イベントごとの内訳は、予約のメールアドレスと回答者を突き合わせます。
+   回ごとや属性ごとの内訳は、Insights タブで見ます。
    ========================================================= */
 
 const SURVEY_NOW = '2027-01';
@@ -24,28 +24,6 @@ function svTally(rows, q, top) {
 const svBars = (rows, q) => svTally(rows, q).map(([label, n, pct]) => `
   <div class="svbar"><span>${esc(label)}</span><i><b style="width:${pct}%"></b></i><em>${n} · ${pct}%</em></div>`).join('');
 
-/* イベントごと：予約した人のうち回答した人が、どんな人たちか */
-function svEventsHTML() {
-  const byEmail = new Map(SURVEY_ROWS.map(r => [String(r.email).toLowerCase(), r]));
-  const events = {};
-  ADMIN_RSVPS.forEach(r => {
-    const e = events[r.eventId] || (events[r.eventId] = { title: r.eventTitle, date: r.eventDate, emails: new Set() });
-    e.emails.add(String(r.email).toLowerCase());
-  });
-  const cards = Object.values(events).sort((a, b) => String(b.date).localeCompare(String(a.date))).map(e => {
-    const who = [...e.emails].map(m => byEmail.get(m)).filter(Boolean);
-    if (!who.length) return '';
-    const line = q => svTally(who, q, 3).map(([label, , pct]) => esc(label) + ' ' + pct + '%').join(' · ');
-    return `<div class="svev">
-      <b>${esc(e.title)}</b>
-      <small>${esc(String(e.date))} — ${who.length} of ${e.emails.size} bookers answered</small>
-      ${[['age', 'Age'], ['nationality', 'From'], ['gender', 'Gender'], ['occupation', 'Work'], ['reasons', 'Why']]
-        .map(([q, name]) => `<p><span>${name}</span> ${line(q)}</p>`).join('')}
-    </div>`;
-  }).join('');
-  return cards || '<div class="empty">No booker has answered yet.</div>';
-}
-
 function svPaint() {
   const box = $('#surveyAdmin');
   const rows = SURVEY_ROWS;
@@ -66,8 +44,6 @@ function svPaint() {
     <h3 class="svh">All answers</h3>
     <p class="svnote">Age, gender, origin, city, occupation and how they heard about us are on the <a href="#insights">Insights</a> page.</p>
     <div class="svgrid">${SV_GROUPS.map(([q, name]) => `<div><h4>${name}</h4>${svBars(rows, q)}</div>`).join('')}</div>
-    <h3 class="svh">By event</h3>
-    <div class="svgrid">${svEventsHTML()}</div>
     <h3 class="svh">What they want (${wishes.length})</h3>
     <ul class="svwish">${wishes.map(r => `<li>${esc(r.answers.wish)}</li>`).join('')}</ul>` : '<div class="empty">No answers yet.</div>'}`;
 
