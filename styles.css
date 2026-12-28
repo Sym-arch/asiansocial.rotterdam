@@ -1831,3 +1831,11 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea,
 .svev p span{display:inline-block;min-width:52px;color:var(--muted)}
 .svwin,.svwish{display:grid;gap:8px;line-height:1.6;overflow-wrap:anywhere}
 .svwish li{padding:10px 14px;background:var(--paper-2);border-radius:var(--r-field)}
+
+/* ---------- Insights の「どんな人か」 ---------- */
+.ins-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:34px 0 14px}
+.ins-head:first-child{margin-top:0}
+.ins-head h3{font-size:1.2rem;font-weight:500}
+.ins-head select{max-width:100%}
+.ins-top{margin:10px 0 12px;font-size:.9rem;color:var(--muted)}
+.ins-top b{display:block;font-family:var(--display);font-weight:600;font-size:1.5rem;line-height:1.2;color:var(--ink)}

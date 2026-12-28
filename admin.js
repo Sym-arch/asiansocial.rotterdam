@@ -551,14 +551,13 @@ async function renderInsights() {
   if (typeof Chart === 'undefined') { body.innerHTML = '<div class="empty">Charts could not load.</div>'; return; }
 
   if (INSIGHTS_PROFILES === null) {
-    try { INSIGHTS_PROFILES = await sbSelect('profiles', 'select=nationality,birthdate,created_at'); }
+    try { INSIGHTS_PROFILES = await sbSelect('profiles', 'select=email,nationality,city,birthdate,created_at'); }
     catch { INSIGHTS_PROFILES = []; }
   }
 
-  if (!ADMIN_RSVPS.length) {
-    body.innerHTML = '<div class="empty">No bookings yet — nothing to chart.</div>';
-    return;
-  }
+  let survey = [];
+  try { survey = await callRpc('survey_rows', { p_survey: SURVEY_NOW }) || []; }
+  catch (err) { console.warn('survey not loaded:', err.message); }
 
   /* --- リピート率: メールアドレスごとの予約件数を束ねます --- */
   const byEmail = new Map();
@@ -570,16 +569,6 @@ async function renderInsights() {
   const bookers = byEmail.size;
   const repeaters = [...byEmail.values()].filter(n => n >= 2).length;
   const repeatRate = bookers ? Math.round((repeaters / bookers) * 100) : 0;
-
-  /* --- 国籍別構成 --- */
-  const byNat = {};
-  INSIGHTS_PROFILES.forEach(p => { if (p.nationality) byNat[p.nationality] = (byNat[p.nationality] || 0) + 1; });
-  const natKeys = Object.keys(byNat).sort((a, b) => byNat[b] - byNat[a]);
-
-  /* --- 年代別構成 --- */
-  const byAge = {};
-  INSIGHTS_PROFILES.forEach(p => { if (p.birthdate) { const b = ageBracket(p.birthdate); if (b) byAge[b] = (byAge[b] || 0) + 1; } });
-  const ageKeys = AGE_ORDER.filter(k => byAge[k]);
 
   /* --- メンバー数の推移 × イベント開催履歴 ---
      開催日の順に並べたイベントごとに、「そのイベントの日の時点で、
@@ -624,23 +613,17 @@ async function renderInsights() {
   });
 
   body.innerHTML = `
+    <div class="ins-head">
+      <h3>Who they are</h3>
+      <select class="admin-select" id="insWho" aria-label="Show which people">${insightsWhoOptions()}</select>
+    </div>
+    <div id="insPeople"></div>
+    <div class="ins-head"><h3>Bookings and growth</h3></div>
     <div class="ins-grid">
       <div class="ins-card ins-card--stat">
         <h4>Repeat rate<span>Bookers who came back for another event</span></h4>
         <div class="ins-stat">${repeatRate}%</div>
         <p class="ins-stat__note">${repeaters} of ${bookers} bookers have booked more than once</p>
-      </div>
-      <div class="ins-card">
-        <h4>Nationality<span>From profiles where this is filled in</span></h4>
-        ${natKeys.length
-          ? `<div class="ins-chart"><canvas id="insNat" role="img" aria-label="Bar chart of members by nationality"></canvas></div>`
-          : `<p class="empty" style="padding:30px 0">Nobody has filled this in yet.</p>`}
-      </div>
-      <div class="ins-card">
-        <h4>Age groups<span>From profiles where this is filled in</span></h4>
-        ${ageKeys.length
-          ? `<div class="ins-chart"><canvas id="insAge" role="img" aria-label="Bar chart of members by age group"></canvas></div>`
-          : `<p class="empty" style="padding:30px 0">Nobody has filled this in yet.</p>`}
       </div>
       <div class="ins-card ins-card--wide">
         <h4>Member growth<span>Members registered by the time of each past event</span></h4>
@@ -654,11 +637,65 @@ async function renderInsights() {
       </div>
     </div>`;
 
+  const who = $('#insWho');
+  const paint = () => { INSIGHTS_WHO = who.value; paintPeople(survey); };
+  who.addEventListener('change', paint);
+  paint();
+
   destroyInsightsCharts();
-  if (natKeys.length) INSIGHTS_CHARTS.push(barChart($('#insNat'), natKeys.map(countryName), natKeys.map(k => byNat[k]), 'Members'));
-  if (ageKeys.length) INSIGHTS_CHARTS.push(barChart($('#insAge'), ageKeys, ageKeys.map(k => byAge[k]), 'Members', '#2f2840'));
   if (memberLabels.length) INSIGHTS_CHARTS.push(lineChart($('#insGrowth'), memberLabels, memberCounts, 'Members'));
   INSIGHTS_CHARTS.push(stackedBarChart($('#insNewRepeat'), nfLabels, nfNew, nfRepeat));
+}
+
+/* ---------------------------------------------------------
+   Who they are：会員全体か、選んだ回を予約した人の内訳
+   年代・出身・街はプロフィールから、性別・仕事・知ったきっかけは
+   アンケートの回答から取ります。割合は「答えた人」を100%にします
+   --------------------------------------------------------- */
+let INSIGHTS_WHO = '';
+
+function insightsWhoOptions() {
+  const events = new Map();
+  ADMIN_RSVPS.forEach(r => events.set(r.eventId, { title: r.eventTitle, date: String(r.eventDate || '') }));
+  return '<option value="">All members</option>' + [...events]
+    .sort((x, y) => y[1].date.localeCompare(x[1].date))
+    .map(([id, e]) => `<option value="${esc(id)}"${id === INSIGHTS_WHO ? ' selected' : ''}>Booked: ${esc(e.date)} · ${esc(shortTitle(e.title, 40))}</option>`).join('');
+}
+
+function breakdownHTML(title, source, values, order) {
+  const counts = {};
+  values.forEach(v => { if (v) counts[v] = (counts[v] || 0) + 1; });
+  const total = Object.values(counts).reduce((n, x) => n + x, 0);
+  let list = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const top = list[0];
+  if (order) list = order.filter(k => counts[k]).map(k => [k, counts[k]]);
+  /* 長くなる項目（出身国など）は上から6つにして、残りはまとめます */
+  else if (list.length > 7) list = list.slice(0, 6).concat([['Other', list.slice(6).reduce((n, x) => n + x[1], 0)]]);
+  const pct = n => Math.round(n / total * 100);
+  return `<div class="ins-card">
+    <h4>${title}<span>${total} ${source}</span></h4>
+    ${total ? `<p class="ins-top"><b>${esc(top[0])}</b> ${pct(top[1])}%</p>
+      ${list.map(([label, n]) => `<div class="svbar"><span>${esc(label)}</span><i><b style="width:${pct(n)}%"></b></i><em>${pct(n)}% · ${n}</em></div>`).join('')}`
+      : '<p class="empty" style="padding:20px 0">No data yet.</p>'}
+  </div>`;
+}
+
+function paintPeople(survey) {
+  const booked = INSIGHTS_WHO && new Set(ADMIN_RSVPS.filter(r => r.eventId === INSIGHTS_WHO).map(r => String(r.email || '').toLowerCase()));
+  const pick = rows => booked ? rows.filter(r => booked.has(String(r.email || '').toLowerCase())) : rows;
+  const people = pick(INSIGHTS_PROFILES);
+  const answers = pick(survey);
+  const said = q => answers.map(r => r.answers[q] && (I18N.en['survey.o.' + q + '.' + r.answers[q]] || r.answers[q]));
+  $('#insPeople').innerHTML = `
+    ${booked ? `<p class="svnote">${booked.size} people booked. Each card shows those we have that information for.</p>` : ''}
+    <div class="ins-grid">
+      ${breakdownHTML('Age', 'profiles', people.map(p => p.birthdate && ageBracket(p.birthdate)), AGE_ORDER)}
+      ${breakdownHTML('Gender', 'survey answers', said('gender'))}
+      ${breakdownHTML('From', 'profiles', people.map(p => p.nationality && countryName(p.nationality)))}
+      ${breakdownHTML('Lives in', 'profiles', people.map(p => p.city && (I18N.en['profile.city.' + p.city] || p.city)))}
+      ${breakdownHTML('Occupation', 'survey answers', said('occupation'))}
+      ${breakdownHTML('Heard about us from', 'survey answers', said('heard'))}
+    </div>`;
 }
 
 function renderAdmin() {

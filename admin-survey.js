@@ -10,18 +10,9 @@ let SURVEY_ROWS = [];
 const svEn = key => I18N.en[key] || key;
 const svLabel = (q, v) => q === 'nationality' ? countryName(v) : svEn(q === 'city' ? 'profile.city.' + v : 'survey.o.' + q + '.' + v);
 const svValues = (row, q) => [].concat(
-  q === 'nationality' || q === 'city' ? row[q] : q === 'age' ? ageBand(row.birthdate) : row.answers[q]).filter(Boolean);
+  q === 'nationality' || q === 'city' ? row[q] : q === 'age' ? row.birthdate && ageBracket(row.birthdate) : row.answers[q]).filter(Boolean);
 
-function ageBand(birth) {
-  if (!birth) return '';
-  const age = Math.floor((Date.now() - new Date(birth)) / 31557600000);
-  return age < 25 ? '16–24' : age < 30 ? '25–29' : age < 36 ? '30–35' : age < 41 ? '36–40' : age < 51 ? '41–50' : '51+';
-}
-
-const SV_GROUPS = [
-  ['interests', 'Looking forward to'], ['reasons', 'Why they join'], ['age', 'Age'], ['gender', 'Gender'],
-  ['nationality', 'From'], ['city', 'Lives in'], ['occupation', 'Occupation'], ['heard', 'Heard about us']
-];
+const SV_GROUPS = [['interests', 'Looking forward to'], ['reasons', 'Why they join']];
 
 function svTally(rows, q, top) {
   const counts = {};
@@ -73,6 +64,7 @@ function svPaint() {
 
     ${rows.length ? `
     <h3 class="svh">All answers</h3>
+    <p class="svnote">Age, gender, origin, city, occupation and how they heard about us are on the <a href="#insights">Insights</a> page.</p>
     <div class="svgrid">${SV_GROUPS.map(([q, name]) => `<div><h4>${name}</h4>${svBars(rows, q)}</div>`).join('')}</div>
     <h3 class="svh">By event</h3>
     <div class="svgrid">${svEventsHTML()}</div>
