@@ -4,7 +4,7 @@
    上から順に
      1. Growth            会員の増え方と、回ごとの初参加・リピーター
      2. All members       会員全体の内訳
-     3. Events            回ごとの比較表と「どの層がどの回を選ぶか」
+     3. Who picks what    どの層がどの回を選ぶか
      4. One event         選んだ回の内訳
    回が増えても読めるように、グラフと表は直近 INS_RECENT 回までです。
    リピートの計算には、古い回もすべて使います。
@@ -22,7 +22,6 @@ let INSIGHTS_CHARTS = [];
 let INSIGHTS_PROFILES = null;
 let INS_DATA = null;
 let INS_EVENT = '';
-let INS_SORT = 'date';
 let INSIGHTS_REGION = null;
 
 /* 国コード（'JP' など）を表示名に */
@@ -115,7 +114,7 @@ function insCard([title, get, form, order], people) {
   return `<div class="ins-card"><h4>${title}<span>${total} of ${people.length} people</span></h4>${body}</div>`;
 }
 
-const insCards = people => `<div class="ins-grid">${INS_FIELDS.map(f => insCard(f, people)).join('')}</div>`;
+const insCards = (people, fields = INS_FIELDS) => `<div class="ins-grid">${fields.map(f => insCard(f, people)).join('')}</div>`;
 
 /* 回ごとの数字をまとめて作ります */
 function insBuild(createdAt, survey) {
@@ -165,27 +164,6 @@ function insBuild(createdAt, survey) {
 
 const insSold = e => !e.ev.capacity ? 'No limit' : e.soldDays === null ? 'Not sold out' : e.soldDays === 0 ? 'Same day' : e.soldDays + ' days';
 
-function insTop(e, field) {
-  const { list, total } = insCount(e.people.map(INS_FIELDS[field][1]));
-  return total ? `${esc(list[0][0])} <small>${list[0][1]}/${total}</small>` : '—';
-}
-
-function insTableHTML() {
-  const key = {
-    date: e => -Date.parse(e.ev.date), filled: e => -(e.filled ?? -1), sold: e => e.soldDays ?? 1e9,
-    returning: e => -(e.returningPct ?? -1), cameBack: e => -(e.cameBackPct ?? -1), seats: e => -e.seats
-  }[INS_SORT];
-  const rows = INS_DATA.recent.slice().sort((a, b) => key(a) - key(b));
-  return `<div class="ins-scroll"><table class="ins-table">
-    <thead><tr><th>Event</th><th>Seats</th><th>Filled</th><th>Sold out in</th><th>Returning</th><th>Came back</th><th>Top age</th><th>Top from</th><th>Top gender</th></tr></thead>
-    <tbody>${rows.map(e => `<tr${e.ev.id === INS_EVENT ? ' class="is-on"' : ''}>
-      <th><button type="button" class="linkish" data-ins="${esc(e.ev.id)}">${esc(shortTitle(e.ev.title, 34))}</button><small>${esc(e.ev.date)}${e.done ? '' : ' · upcoming'}</small></th>
-      <td>${e.seats}${e.ev.capacity ? ' / ' + e.ev.capacity : ''}</td><td>${insShow(e.filled)}</td><td>${insSold(e)}</td>
-      <td>${insShow(e.returningPct)}</td><td>${insShow(e.cameBackPct)}</td>
-      <td>${insTop(e, 0)}</td><td>${insTop(e, 2)}</td><td>${insTop(e, 1)}</td></tr>`).join('')}</tbody>
-  </table></div>`;
-}
-
 /* 層ごとに、いちばん多く予約された回 */
 function insSegmentsHTML() {
   const rows = [];
@@ -225,11 +203,10 @@ function insEventHTML() {
       ${e.done ? split('Came back', 'Booked a later event', e.cameBack, 'Came back', 'Not yet') : ''}
     </div>
     <h4 class="ins-sub">Who booked</h4>
-    ${insCards(e.people)}`;
+    ${insCards(e.people, INS_FIELDS.filter(f => f[0] !== 'Heard about us from'))}`;
 }
 
 function insPaintEvents() {
-  $('#insTable').innerHTML = insTableHTML();
   $('#insEvent').innerHTML = insEventHTML();
   $('#insPick').value = INS_EVENT;
 }
@@ -296,13 +273,6 @@ async function renderInsights() {
     </div>
     <div class="ins-head"><h3>All members</h3></div>
     ${insCards(INS_DATA.members)}
-    <div class="ins-head"><h3>Events compared</h3>
-      <select class="admin-select" id="insSort" aria-label="Sort events">
-        ${[['date', 'Newest first'], ['seats', 'Most seats booked'], ['filled', 'Most filled'], ['sold', 'Sold out fastest'], ['returning', 'Most returning'], ['cameBack', 'Most came back']]
-          .map(([v, l]) => `<option value="${v}"${v === INS_SORT ? ' selected' : ''}>${l}</option>`).join('')}
-      </select></div>
-    <div id="insTable"></div>
-    <p class="svnote">Returning: had booked an earlier event. Came back: booked again afterwards. Companions are not counted as people.</p>
     <div class="ins-head"><h3>Who picks what</h3></div>
     ${insSegmentsHTML()}
     <div class="ins-head"><h3>One event</h3>
@@ -312,13 +282,5 @@ async function renderInsights() {
 
   insPaintEvents();
   insCharts();
-  $('#insSort').addEventListener('change', e => { INS_SORT = e.target.value; insPaintEvents(); });
   $('#insPick').addEventListener('change', e => { INS_EVENT = e.target.value; insPaintEvents(); });
-  $('#insTable').addEventListener('click', e => {
-    const b = e.target.closest('[data-ins]');
-    if (!b) return;
-    INS_EVENT = b.dataset.ins;
-    insPaintEvents();
-    $('#insPick').scrollIntoView({ behavior: 'smooth', block: 'center' });
-  });
 }
