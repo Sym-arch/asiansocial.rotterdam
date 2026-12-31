@@ -134,6 +134,12 @@ function stamp(date, hm) {
   return String(date).replace(/-/g, '') + 'T' + String(hm).replace(':', '') + '00';
 }
 
+/* 日をまたぐ回の終わりは翌日の日付です */
+function endDay(date, start, end) {
+  if (String(end) > String(start)) return date;
+  return new Date(Date.parse(date + 'T00:00:00Z') + 86400e3).toISOString().slice(0, 10);
+}
+
 function googleCalendarUrl(ev, origin) {
   const start = ev.start_time || '19:00';
   const end   = ev.end_time || plusTwoHours(start);
@@ -141,7 +147,7 @@ function googleCalendarUrl(ev, origin) {
   const p = new URLSearchParams({
     action: 'TEMPLATE',
     text: (ev.title || '') + ' | Asian Socials',
-    dates: stamp(ev.date, start) + '/' + stamp(ev.date, end),
+    dates: stamp(ev.date, start) + '/' + stamp(endDay(ev.date, start, end), end),
     ctz: TZ,
     details: [
       mdPlain(ev.description),

@@ -132,6 +132,12 @@ function localityOf(ev) {
   return undefined;
 }
 
+/* 日をまたぐ回の終わりは翌日の日付です */
+function endDay(date, start, end) {
+  if (String(end) > String(start)) return date;
+  return new Date(Date.parse(date + 'T00:00:00Z') + 86400e3).toISOString().slice(0, 10);
+}
+
 /* 検索結果に日付・会場・料金を出すための印です（Google のイベント表示） */
 function jsonLd(ev, url, image) {
   const data = {
@@ -139,7 +145,7 @@ function jsonLd(ev, url, image) {
     '@type': 'Event',
     name: ev.title,
     startDate: stamp(ev.date, ev.start_time || '19:00'),
-    endDate: ev.end_time ? stamp(ev.date, ev.end_time) : undefined,
+    endDate: ev.end_time ? stamp(endDay(ev.date, ev.start_time || '19:00', ev.end_time), ev.end_time) : undefined,
     eventStatus: 'https://schema.org/EventScheduled',
     eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
     image: [image],

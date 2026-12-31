@@ -97,7 +97,13 @@ function toDate(dateStr, timeStr) {
   return new Date(y, (m || 1) - 1, d || 1, hh || 0, mm || 0);
 }
 const startOf = ev => toDate(ev.date, ev.start);
-const endOf   = ev => toDate(ev.date, ev.end || ev.start);
+/* 23:00–04:00 のように日をまたぐ回は、終わりを翌日にします。
+   同じ日の 04:00 とすると、始まる前に「終了」になります */
+const endOf = ev => {
+  const end = toDate(ev.date, ev.end || ev.start);
+  if (ev.end && end <= startOf(ev)) end.setDate(end.getDate() + 1);
+  return end;
+};
 const isPast  = ev => endOf(ev).getTime() < Date.now();
 
 /* 日付を表示するロケール。英語は日/月/年で読む欧州式にします（米国式と紛れるため） */
