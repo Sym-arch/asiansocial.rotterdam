@@ -6,9 +6,14 @@
    過去の回も見たい人のために、こちらで両方を並べます。
    ========================================================= */
 
+/* 都市の絞り込み。開いたときは全部を出します。都市名はどの言語でも同じです */
+let EV_CITY = '';
+const CITY_FILTERS = [['rotterdam', 'Rotterdam'], ['amsterdam', 'Amsterdam']];
+
 function allEventsHTML() {
-  const next = upcoming();
-  const past = EVENTS.filter(isPast).sort(byDate).reverse();
+  const inCity = e => !EV_CITY || e.city === EV_CITY;
+  const next = upcoming().filter(inCity);
+  const past = EVENTS.filter(isPast).filter(inCity).sort(byDate).reverse();
 
   const group = (title, list, empty, id) => `
     <h2 class="ev-group"${id ? ` id="${id}"` : ''}>${esc(title)}</h2>
@@ -20,6 +25,8 @@ function allEventsHTML() {
     <div class="sec__head sec__head--left">
       <h1>${esc(t('events.allTitle'))}</h1>
     </div>
+    <div class="ev-filter">${[['', t('events.allCities')]].concat(CITY_FILTERS).map(([v, label]) =>
+      `<button type="button" data-city="${v}" aria-pressed="${v === EV_CITY}">${esc(label)}</button>`).join('')}</div>
     ${group(t('events.upcomingTitle'), next, t('events.none'))}
     ${group(t('events.pastTitle'), past, t('events.noPast'), 'past')}`;
 }
@@ -31,6 +38,14 @@ function renderAllEvents() {
   box.innerHTML = contentSource === 'loading' && !EVENTS.length ? loadingHTML() : allEventsHTML();
   initShell();
 }
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('.ev-filter [data-city]');
+  if (!b) return;
+  EV_CITY = b.dataset.city;
+  $('#eventsAll').innerHTML = allEventsHTML();
+  $(`.ev-filter [data-city="${EV_CITY}"]`).focus({ preventScroll: true });
+});
 
 document.addEventListener('DOMContentLoaded', async () => {
   const y = $('#year'); if (y) y.textContent = new Date().getFullYear();

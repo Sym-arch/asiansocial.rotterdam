@@ -1974,7 +1974,7 @@ async function sbDelete(table, id) {
 /* "start" and "end" are reserved words in SQL, so the columns are named differently */
 const evFromRow = r => ({
   id: r.id, title: r.title, date: r.date, start: r.start_time, end: r.end_time,
-  venue: r.venue, address: r.address, price: r.price, image: r.image, description: r.description,
+  venue: r.venue, address: r.address, city: r.city || '', price: r.price, image: r.image, description: r.description,
   /* DB は 'en-community'、画面は 'en' を使います。ここで橋渡ししないと、
      En. の回を保存するたびに check 制約で弾かれます（03-members.sql）。 */
   brand: r.brand === 'en-community' ? 'en' : (r.brand || 'asian-social'),
@@ -1996,7 +1996,7 @@ const evFromRow = r => ({
 });
 const evToRow = e => ({
   id: e.id, title: e.title, date: e.date, start_time: e.start, end_time: e.end,
-  venue: e.venue, address: e.address, image: e.image, description: e.description,
+  venue: e.venue, address: e.address, city: e.city || null, image: e.image, description: e.description,
   brand: e.brand === 'en' ? 'en-community' : (e.brand || 'asian-social'),
   /* price は表示用の自由入力だった列。金額の計算は price_cents 側で行い、
      price には整形した文字列を入れて古い表示との互換を保ちます。 */

@@ -531,6 +531,7 @@ function eventFormFill(ev) {
   $('#aeDate').value = ev ? ev.date : '';
   $('#aeStart').value = ev ? ev.start : '19:00';
   $('#aeEnd').value = ev ? (ev.end || '') : '22:00';
+  $('#aeCity').value = ev ? (ev.city || '') : '';
   $('#aeVenue').value = ev ? ev.venue : '';
   $('#aeAddr').value = ev ? (ev.address || '') : '';
   $('#aePrice').value       = ev ? centsToInput(ev.priceCents) : '0';
@@ -711,9 +712,9 @@ ${booked.length} booking(s) for ${heads} people will be removed from the door li
   $('#aeEarlyOn').addEventListener('change', syncPriceOptions);
   $('#adminEventForm').addEventListener('submit', async e => {
     e.preventDefault();
-    const required = ['#aeTitle', '#aeDate', '#aeStart', '#aeVenue', '#aeDesc'];
+    const required = ['#aeTitle', '#aeDate', '#aeStart', '#aeCity', '#aeVenue', '#aeDesc'];
     if (required.some(sel => !$(sel).value.trim()))
-      return toast('Fill in title, date, start time, venue and description.', true);
+      return toast('Fill in title, date, start time, city, venue and description.', true);
 
     /* チェックが入っているのに金額が空だと、表示側でどう出すか決められません */
     if ($('#aeMemberOn').checked && !$('#aeMemberPrice').value.trim())
@@ -744,6 +745,7 @@ ${booked.length} booking(s) for ${heads} people will be removed from the door li
       date: $('#aeDate').value,
       start: $('#aeStart').value,
       end: $('#aeEnd').value,
+      city: $('#aeCity').value,
       venue: $('#aeVenue').value.trim(),
       address: $('#aeAddr').value.trim(),
       brand:            'asian-social',
