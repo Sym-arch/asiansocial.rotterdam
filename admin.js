@@ -161,14 +161,19 @@ async function refreshStaff() {
    --------------------------------------------------------- */
 let PAST_ADMIN = { photos: [], reviews: [], checkins: {}, cmReady: true };
 
-/** 回ごとのチェックイン人数。tickets を1回だけ読んで数えます */
+/* 回ごとのキャンセル人数（取り消されて無効になったチケットの人数） */
+let CANCELLED = {};
+
+/** 回ごとのチェックイン人数。tickets を1回だけ読んで、キャンセルの人数も一緒に数えます */
 async function loadCheckins() {
   const rows = await sbSelect('tickets', 'select=event_id,quantity,status');
-  const out = {};
+  const out = {}, cancelled = {};
   rows.forEach(r => {
-    if (r.status !== 'used' || !r.event_id) return;
-    out[r.event_id] = (out[r.event_id] || 0) + (Number(r.quantity) || 1);
+    const box = r.status === 'used' ? out : r.status === 'void' ? cancelled : null;
+    if (!box || !r.event_id) return;
+    box[r.event_id] = (box[r.event_id] || 0) + (Number(r.quantity) || 1);
   });
+  CANCELLED = cancelled;
   return out;
 }
 
@@ -507,7 +512,7 @@ function renderEventHead() {
     <div>
       <h2>${esc(ev.title)}</h2>
       <p>${esc(fmtDate(ev))} · ${esc(fmtTime(ev))} · ${esc(ev.venue)}</p>
-      <p><b>${ADMIN_RSVPS.filter(r => r.eventId === ev.id).length} bookings · ${seatsFor(ev.id)} seats${ev.capacity ? ' / ' + ev.capacity : ''}</b></p>
+      <p><b>${ADMIN_RSVPS.filter(r => r.eventId === ev.id).length} bookings · ${seatsFor(ev.id)} seats${ev.capacity ? ' / ' + ev.capacity : ''} · ${CANCELLED[ev.id] || 0} cancelled</b></p>
       <div class="admin-row__act">${eventActionsHTML(ev)}</div>
     </div>`;
 }
